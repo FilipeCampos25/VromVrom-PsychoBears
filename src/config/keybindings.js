@@ -1,4 +1,4 @@
-/** Future bindings use KeyboardEvent.code; no listeners are installed yet. */
+/** Physical keyboard bindings shared by the centralized InputManager. */
 export const keybindings = Object.freeze({
   moveUp: Object.freeze(["KeyW", "ArrowUp"]),
   moveDown: Object.freeze(["KeyS", "ArrowDown"]),

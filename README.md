@@ -1,48 +1,67 @@
 # Projeto de jogo 2D
 
-Base de um jogo de sobrevivência Endless Runner/Shooter, com HTML5, CSS3 e JavaScript Vanilla. A etapa 01 contém somente estrutura e inicialização de um Canvas 2D vazio. Nenhuma mecânica de gameplay está implementada; o título é descritivo e provisório.
+Base de um jogo de sobrevivência Endless Runner/Shooter, com HTML5, CSS3, JavaScript Vanilla, ES Modules e Canvas 2D. A etapa 02 implementa o núcleo funcional: ciclo de vida, loop, renderização, teclado, cenas, cache de imagens e debug. Nenhuma mecânica de gameplay está implementada; o título é descritivo e provisório.
 
 ## Executar localmente
 
-Na raiz do repositório, use um servidor HTTP estático já disponível. Exemplo com Python 3 instalado:
+Na raiz do repositório, use um servidor HTTP estático já disponível. Exemplo com Python 3:
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Abra http://127.0.0.1:8000/ em um navegador moderno. Encerre o servidor com Ctrl+C. Não abra o HTML via `file://`: ES Modules precisam ser servidos por HTTP. Python é apenas uma opção de servidor de desenvolvimento; não faz parte do jogo.
+Abra http://127.0.0.1:8000/ em um navegador moderno. Se a porta estiver ocupada, escolha outra. Encerre o servidor com Ctrl+C. Não abra via file://: ES Modules precisam de HTTP. Python é apenas uma opção de servidor de desenvolvimento.
 
 Não há dependências a instalar, build, backend, CDN ou bibliotecas externas.
 
 ## GitHub Pages
 
-A raiz contém o `index.html` pronto para hospedagem estática. Ao configurar o GitHub Pages, selecione a branch desejada e a pasta raiz. Os caminhos relativos suportam publicação em subdiretórios, como `/nome-do-repositorio/`. Nenhuma publicação foi realizada nesta etapa.
+A raiz contém index.html pronto para hospedagem estática. Ao configurar o GitHub Pages, selecione a branch desejada e a pasta raiz. Os caminhos relativos suportam publicação em subdiretórios, como /nome-do-repositorio/. Nenhuma publicação foi realizada nesta etapa.
 
-## Configuração
+## Configuração e execução
 
-- `src/config/gameConfig.js`: Canvas lógico de 960 × 540, três faixas, três vidas, combustível inicial 100 e depuração desativada.
-- `src/config/defaultSettings.js`: volumes de 0 a 1, partículas, tremor, FPS, hitboxes e idioma.
-- `src/config/keybindings.js`: WASD/setas, Espaço e Escape, usando `KeyboardEvent.code`.
+- [gameConfig.js](src/config/gameConfig.js): Canvas lógico de 960 × 540, fundo branco, imageSmoothingEnabled desativado, delta máximo de 0,1 segundo e debug desativado.
+- Para ver FPS, delta, resolução, cena, ações pressionadas e imagens carregadas, altere `debug: false` para `debug: true` e recarregue.
+- [keybindings.js](src/config/keybindings.js): WASD/setas, Espaço e Escape por KeyboardEvent.code. São apenas estados de entrada; não movimentam objetos nem abrem menus.
+- Valores de estrada, vidas e combustível permanecem reservados. [defaultSettings.js](src/config/defaultSettings.js) ainda não é aplicado nem persistido.
 
-Resolução, combustível e preferências são provisórios. Apenas a resolução é aplicada nesta etapa. O Canvas se ajusta visualmente ao espaço disponível, preservando sua proporção e resolução lógica.
+O Canvas centralizado mantém sua proporção na janela. Game.initialize() passa por BootScene, aguarda uma lista vazia de recursos e ativa ValidationScene. Game.start()/stop()/resume() controlam o loop; destroy() remove listeners e encerra a cena. Os métodos pertencem à instância de Game, sem globais de depuração.
 
-## Verificação básica
+## Testes e validação
 
-1. Sirva o projeto por HTTP e abra a página.
-2. Confirme um Canvas vazio e centralizado em janelas largas e estreitas.
-3. No DevTools, confirme ausência de erros no Console e de falhas na aba Network.
-4. Confirme que o Canvas possui dimensões lógicas 960 × 540.
-5. Verifique também a página hospedada sob um subdiretório.
+Testes determinísticos, sem dependências, com Node.js 22.7 ou superior (detecção nativa de ES Modules):
 
-Os módulos estruturais exportam classes vazias ou módulos vazios documentados. `tests/` está reservado; nenhum framework de testes foi instalado.
+```sh
+node --test tests/core.test.mjs
+```
+
+Em ambientes que bloqueiam subprocessos, use Node.js 24 com `node --test --test-isolation=none tests/core.test.mjs`.
+
+Para integração com APIs reais do navegador, abra http://127.0.0.1:8000/tests/browser.html com a aba visível. O resultado aparece abaixo do Canvas. Essa página usa somente módulos nativos e exibe 16 verificações; não requer Node nem Playwright.
+
+Roteiro visual da aplicação:
+
+1. Abra a página e confirme o Canvas centralizado e ausência de erros no Console/Network.
+2. Ative debug e confirme FPS, delta, resolução 960 × 540, cena validation e zero imagens.
+3. Pressione W/seta para cima, Espaço e múltiplas teclas; confira as ações. Soltar uma tecla alternativa não deve liberar a ação enquanto a outra estiver pressionada.
+4. Troque de janela/aba e retorne: nenhuma tecla deve permanecer presa.
+5. Redimensione a janela para formatos largo, estreito e baixo; confira a proporção.
+6. Desative debug e confirme que resta apenas o fundo simples.
+7. Confira também a aplicação hospedada sob um subdiretório.
+
+### Resultados da etapa 02
+
+- **12 testes determinísticos passaram** no Node 24.19, com isolamento desativado devido à restrição de subprocessos do ambiente.
+- **16 verificações de integração passaram em cada uma de três janelas** no Chrome headless: 1280 × 800, 390 × 844 e 900 × 320.
+- Bootstrap validado pela raiz e pelo prefixo /VromVrom-PsychoBears/, sem erros de console, JavaScript ou respostas HTTP de erro.
+- Capturas inspecionadas confirmaram Canvas centralizado/proporcional, FPS e ação moveUp no debug.
+- Verificação de whitespace com git diff --check passou.
+
+A automação visual usou Python/Playwright e Chrome já instalados no ambiente; nenhuma dependência foi adicionada ao repositório. A primeira tentativa usou uma porta ocupada; a validação final utilizou servidor temporário em porta livre.
+
+Limites: os testes de assets simulam Image para verificar cache, concorrência e falhas; não foram adicionados sprites nem validada uma coleção real de PNG/WebP. BootScene carrega uma lista vazia. O leitor de manifests e as animações ficam para etapas futuras. A verificação visual automatizada cobre Chrome; outros navegadores e publicação real no GitHub Pages não foram executados. O debug reduz junto com o Canvas em telas estreitas.
 
 Consulte [arquitetura](docs/architecture.md) e [roadmap](docs/roadmap.md).
-
-## Resultado das verificações
-
-Os 72 arquivos foram servidos com HTTP 200 sob um subdiretório de repositório. As referências relativas foram resolvidas, os quatro JSONs foram validados e a verificação direta de whitespace passou.
-
-A inicialização no navegador e a inspeção visual permanecem pendentes: Chrome e Edge em modo headless encerraram com código 1, sem diagnóstico ou DOM de saída neste ambiente. Isso impede confirmar ausência de erros no console. Use o roteiro manual acima.
 
 ## Estrutura de arquivos
 
@@ -123,7 +142,8 @@ A inicialização no navegador e a inspeção visual permanecem pendentes: Chrom
 |   |   |-- MenuScene.js
 |   |   |-- PauseScene.js
 |   |   |-- PlayScene.js
-|   |   `-- SettingsScene.js
+|   |   |-- SettingsScene.js
+|   |   `-- ValidationScene.js
 |   |-- systems/
 |   |   |-- AnimationSystem.js
 |   |   |-- CollisionSystem.js
@@ -144,7 +164,10 @@ A inicialização no navegador e a inspeção visual permanecem pendentes: Chrom
 |   |   `-- Road.js
 |   `-- main.js
 |-- tests/
-|   `-- .gitkeep
+|   |-- .gitkeep
+|   |-- browser.html
+|   |-- browser.js
+|   `-- core.test.mjs
 |-- .gitignore
 |-- README.md
 `-- index.html

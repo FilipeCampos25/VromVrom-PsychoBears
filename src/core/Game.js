@@ -1,13 +1,100 @@
 import { gameConfig } from "../config/gameConfig.js";
 import { Renderer } from "./Renderer.js";
+import { GameLoop } from "./GameLoop.js";
+import { InputManager } from "./InputManager.js";
+import { SceneManager } from "./SceneManager.js";
+import { AssetManager } from "./AssetManager.js";
+import { BootScene } from "../scenes/BootScene.js";
+import { ValidationScene } from "../scenes/ValidationScene.js";
+import { renderDebug } from "../utils/debug.js";
 
-/** Coordinates startup. Gameplay and scene flow are future work. */
+/** Owns core services and their lifecycle; scenes supply update/render behavior. */
 export class Game {
-  constructor(canvas) {
+  constructor(canvas, config = gameConfig) {
+    this.config = config;
+    this.initialized = false;
+    this.destroyed = false;
+    this.initialization = null;
     this.renderer = new Renderer(canvas);
+    this.input = new InputManager({ surface: canvas });
+    this.assets = new AssetManager();
+    this.scenes = new SceneManager((scene) => {
+      this.input.clear();
+      this.input.setEnabled(Boolean(this.loop?.running && scene?.capturesInput));
+    });
+    this.loop = new GameLoop({
+      ...config.loop,
+      update: (deltaTime) => this.update(deltaTime),
+      render: () => this.render(),
+      onError: (error) => {
+        this.stop();
+        console.error("Falha durante a execução do jogo:", error);
+      },
+    });
+    this.onVisibilityChange = () => {
+      this.input.clear();
+      this.loop.resetTiming();
+    };
   }
 
   initialize() {
-    this.renderer.initialize(gameConfig.canvas);
+    if (this.destroyed) return Promise.reject(new Error("Cannot initialize a destroyed game."));
+    if (!this.initialization) this.initialization = this.initializeCore();
+    return this.initialization;
+  }
+
+  async initializeCore() {
+    try {
+      this.renderer.initialize(this.config.canvas);
+      this.input.attach();
+      document.addEventListener("visibilitychange", this.onVisibilityChange);
+      const boot = new BootScene(this.assets);
+      this.scenes.register("boot", boot);
+      this.scenes.register("validation", new ValidationScene());
+      this.scenes.change("boot");
+      this.render();
+      await boot.load();
+      if (this.destroyed) throw new Error("Game destroyed during initialization.");
+      this.scenes.change("validation");
+      this.initialized = true;
+      this.render();
+    } catch (error) {
+      this.destroy();
+      throw error;
+    }
+  }
+
+  start() {
+    if (!this.initialized || this.destroyed) throw new Error("Initialize the game before starting it.");
+    this.loop.start();
+    this.input.setEnabled(Boolean(this.scenes.current?.capturesInput));
+  }
+
+  stop() {
+    this.loop.stop();
+    this.input.setEnabled(false);
+  }
+
+  resume() { this.start(); }
+
+  update(deltaTime) {
+    try { this.scenes.update(deltaTime); }
+    finally { this.input.endFrame(); }
+  }
+
+  render() {
+    this.renderer.beginFrame();
+    this.scenes.render(this.renderer);
+    renderDebug(this);
+  }
+
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.stop();
+    this.input.destroy();
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    this.scenes.clear();
+    this.initialized = false;
   }
 }

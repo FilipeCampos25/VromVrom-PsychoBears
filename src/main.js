@@ -1,5 +1,9 @@
-import { Game } from "./core/Game.js";
+﻿import { Game } from "./core/Game.js";
 
-const canvas = document.querySelector("#game-canvas");
-const game = new Game(canvas);
-game.initialize();
+try {
+  const game = new Game(document.querySelector("#game-canvas"));
+  await game.initialize();
+  game.start();
+} catch (error) {
+  console.error("Não foi possível inicializar o jogo:", error);
+}
