@@ -1,0 +1,10 @@
+# Local OS/editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.log
+__pycache__/
+# Temporary verification artifacts
+.tmp/

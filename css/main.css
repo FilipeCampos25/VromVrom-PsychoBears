@@ -1,0 +1,32 @@
+@import url("./variables.css");
+@import url("./components.css");
+@import url("./hud.css");
+@import url("./scenes/menu.css");
+@import url("./scenes/settings.css");
+@import url("./scenes/controls.css");
+@import url("./scenes/pause.css");
+@import url("./scenes/gameover.css");
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page-background);
+}
+
+.game-container {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--page-padding);
+}
+
+#game-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 2 * var(--page-padding));
+  width: auto;
+  height: auto;
+  background: var(--canvas-background);
+}
