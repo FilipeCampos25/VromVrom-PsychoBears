@@ -84,14 +84,14 @@ try {
     const result = await evaluate("({status:document.documentElement.dataset.result, text:document.querySelector('#results').textContent})");
     assert.equal(result.status, "pass", result.text);
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 3);
-    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 3 image requests.`);
+    assert.equal(imageRequests.length, 11);
+    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 11 image requests.`);
   }
   for (const base of ["", prefix]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${origin}${base}/` });
-    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 3");
+    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 11");
     await delay(500);
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
@@ -107,7 +107,7 @@ try {
     const capture = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(root, ".tmp", base ? "environment-prefix.png" : "environment.png"), Buffer.from(capture.data, "base64"));
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 3, "No image requests during animation or resize");
+    assert.equal(imageRequests.length, 11, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
   }
   breakRoad = true;

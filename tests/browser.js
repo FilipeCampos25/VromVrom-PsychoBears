@@ -16,14 +16,14 @@ try {
   check(game.scenes.currentName === "play" && game.boot.status === "ready", "Boot carrega antes de entrar em PlayScene");
   check(canvas.width === 1920 && canvas.height === 1080, "Resolução lógica 1920 x 1080");
   check(game.renderer.context.imageSmoothingEnabled === false, "Suavização configurável");
-  check(game.assets.count === 3, "Três imagens reais carregadas");
+  check(game.assets.count === 11, "Onze imagens reais pré-carregadas (ambiente e jogador)");
   const environment = game.scenes.current.environment;
   check(environment.layers[1].image === environment.layers[3].image, "Neve compartilha a mesma referência");
   const probe = document.createElement("canvas"); probe.width = 1920; probe.height = 1080;
   const ctx = probe.getContext("2d");
   ctx.drawImage(game.assets.getImage("road"), 0, 0);
-  check(ctx.getImageData(300, 0, 1, 1).data[3] === 0 && ctx.getImageData(300, 1000, 1, 1).data[3] === 255,
-    "Estrada preserva transparência superior e asfalto opaco");
+  check(ctx.getImageData(300, 0, 1, 1).data[3] === 0 && ctx.getImageData(300, 900, 1, 1).data[3] === 253,
+    "Estrada preserva transparência superior e alpha original do asfalto (253)");
   ctx.clearRect(0, 0, 1920, 1080); ctx.drawImage(game.assets.getImage("snow"), 0, 0);
   const pixels = ctx.getImageData(0, 0, 1672, 941).data;
   let transparent = false, partial = false;
@@ -41,12 +41,44 @@ try {
   check(environment.road.layer.offsetX !== initialOffset, "Ambiente se move no loop real");
   check(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length === requestsBefore,
     "Nenhuma requisição de imagem adicional durante o loop");
-  // Exercise the existing keyboard infrastructure without adding input capture to the preview.
-  check(!game.input.enabled, "Prévia do ambiente não captura ações de gameplay");
-  game.input.setEnabled(true);
+  check(game.input.enabled, "PlayScene captura movimentação");
   const event = new KeyboardEvent("keydown", { code: "KeyW", bubbles: true, cancelable: true });
   document.body.dispatchEvent(event);
   check(event.defaultPrevented && game.input.isDown("moveUp"), "Teclado real reconhece ação e bloqueia padrão");
+  const player = scene.player;
+  const startY = player.y;
+  game.update(0.1);
+  check(Math.abs(player.y - (startY - 48)) < 0.001, "W movimenta jogador usando deltaTime");
+  document.body.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW", bubbles: true }));
+  for (const [code, axis, sign] of [["KeyS", "y", 1], ["KeyA", "x", -1], ["KeyD", "x", 1],
+    ["ArrowUp", "y", -1], ["ArrowDown", "y", 1], ["ArrowLeft", "x", -1], ["ArrowRight", "x", 1]]) {
+    const before = player[axis];
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
+    game.update(0.1);
+    document.body.dispatchEvent(new KeyboardEvent("keyup", { code, bubbles: true }));
+    check(Math.abs(player[axis] - before - sign * 48) < 0.001, `${code} movimenta eixo correto`);
+  }
+  const drawCalls = [];
+  player.render({ drawImage: (...args) => drawCalls.push(args) });
+  check(JSON.stringify(drawCalls[0].slice(1)) === JSON.stringify(drawCalls[1].slice(1)) &&
+    drawCalls[1][0] === game.assets.getImage("player-jester-1"), "Camadas usam mesmo destino, carro antes do repouso");
+  ctx.clearRect(0, 0, 1920, 1080);
+  ctx.drawImage(game.assets.getImage("player-car-1"), 0, 0);
+  check(ctx.getImageData(0, 164, 1, 1).data[3] === 0 && ctx.getImageData(170, 110, 1, 1).data[3] > 0,
+    "Sprite preserva margem transparente e carro visível");
+  const indices = new Set();
+  for (let i = 0; i < 10; i++) { game.update(0.1); indices.add(player.animator.frameIndex); }
+  check(indices.size === 5 && player.jesterState === 0, "Cinco quadros animam mantendo personagem em repouso");
+  const origin = { x: player.x, y: player.y };
+  for (const code of ["KeyD", "KeyS"]) document.body.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
+  game.update(0.1);
+  check(Math.abs(Math.hypot(player.x - origin.x, player.y - origin.y) - 48) < 0.001, "Diagonal real normalizada");
+  game.update(100);
+  check(Math.abs(player.hitbox.right - player.bounds.right) < 0.001 &&
+    Math.abs(player.hitbox.bottom - player.bounds.bottom) < 0.001, "Hitbox respeita limites no navegador");
+  game.input.clear();
+  Object.assign(player.transform, origin);
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
   let observed = false;
   scene.update = () => { updates++; observed = game.input.wasPressed("moveUp"); };
   game.update(0.016);
@@ -64,7 +96,7 @@ try {
   let labels = 0;
   const drawText = game.renderer.drawText.bind(game.renderer);
   game.renderer.drawText = (...args) => { labels++; drawText(...args); };
-  game.render(); check(labels === 12, "Debug exibe núcleo, carregamento e quatro camadas");
+  game.render(); check(labels === 16, "Debug exibe núcleo, ambiente, jogador, hitbox e limites");
   game.config = { ...game.config, debug: false }; labels = 0;
   game.render(); check(labels === 0, "Debug pode ser desativado");
   const pixel = game.renderer.context.getImageData(900, 500, 1, 1).data;

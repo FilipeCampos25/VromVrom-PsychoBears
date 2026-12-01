@@ -1,4 +1,4 @@
-/** Visual road and provisional future play area. No collisions or lane constraints. */
+/** Visual road and configurable physical play area. No lane constraints. */
 export class Road {
   constructor(layer, bounds) {
     this.layer = layer;

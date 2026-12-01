@@ -7,7 +7,7 @@ import { environmentConfig } from "../src/config/environmentConfig.js";
 
 const images = {
   buildings: { naturalWidth: 1920, naturalHeight: 1080 },
-  road: { naturalWidth: 1920, naturalHeight: 1080 },
+  road: { naturalWidth: 1672, naturalHeight: 941 },
   snow: { naturalWidth: 1672, naturalHeight: 941 },
 };
 const assets = { getImage: (id) => images[id] };
