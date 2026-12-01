@@ -1,67 +1,75 @@
-# Projeto de jogo 2D
+# VromVrom-PsychoBears
 
-Base de um jogo de sobrevivência Endless Runner/Shooter, com HTML5, CSS3, JavaScript Vanilla, ES Modules e Canvas 2D. A etapa 02 implementa o núcleo funcional: ciclo de vida, loop, renderização, teclado, cenas, cache de imagens e debug. Nenhuma mecânica de gameplay está implementada; o título é descritivo e provisório.
+Jogo 2D Endless Survival Shooter em HTML5, CSS3, JavaScript Vanilla, ES Modules e Canvas 2D. A etapa 03 implementa somente o ambiente visual: prédios, estrada e neve com scrolling infinito e parallax. Sem entidades ou mecânicas de gameplay.
 
-## Executar localmente
+## Executar
 
-Na raiz do repositório, use um servidor HTTP estático já disponível. Exemplo com Python 3:
+Na raiz, use um servidor HTTP estático disponível:
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Abra http://127.0.0.1:8000/ em um navegador moderno. Se a porta estiver ocupada, escolha outra. Encerre o servidor com Ctrl+C. Não abra via file://: ES Modules precisam de HTTP. Python é apenas uma opção de servidor de desenvolvimento.
-
-Não há dependências a instalar, build, backend, CDN ou bibliotecas externas.
+Abra http://127.0.0.1:8000/. Encerre com Ctrl+C. ES Modules precisam de HTTP; não abra via file://. Sem dependências de produção, build, backend ou CDN.
 
 ## GitHub Pages
 
-A raiz contém index.html pronto para hospedagem estática. Ao configurar o GitHub Pages, selecione a branch desejada e a pasta raiz. Os caminhos relativos suportam publicação em subdiretórios, como /nome-do-repositorio/. Nenhuma publicação foi realizada nesta etapa.
+O index.html usa caminhos relativos compatíveis com /VromVrom-PsychoBears/. Configure a branch e a pasta raiz no GitHub Pages quando for publicar. Nenhum commit, push ou publicação foi realizado.
 
-## Configuração e execução
+## Configuração e funcionamento
 
-- [gameConfig.js](src/config/gameConfig.js): Canvas lógico de 960 × 540, fundo branco, imageSmoothingEnabled desativado, delta máximo de 0,1 segundo e debug desativado.
-- Para ver FPS, delta, resolução, cena, ações pressionadas e imagens carregadas, altere `debug: false` para `debug: true` e recarregue.
-- [keybindings.js](src/config/keybindings.js): WASD/setas, Espaço e Escape por KeyboardEvent.code. São apenas estados de entrada; não movimentam objetos nem abrem menus.
-- Valores de estrada, vidas e combustível permanecem reservados. [defaultSettings.js](src/config/defaultSettings.js) ainda não é aplicado nem persistido.
+- [gameConfig.js](src/config/gameConfig.js): 1920 × 1080, fundo #160a09, suavização desativada, delta máximo 0,1 s e debug desativado.
+- [environmentConfig.js](src/config/environmentConfig.js): caminhos, camadas, velocidades, escalas, opacidades, offsets, ordem, limites provisórios, `snowEnabled` e `speedMultiplier`.
+- Game → BootScene → AssetManager pré-carrega três imagens antes de PlayScene → Environment.
+- Environment → ScrollingLayer / BackgroundScroller / Road organiza, atualiza e renderiza as camadas. As duas neves compartilham a mesma imagem; a estrada permanece inteira.
+- `Environment.setSpeedMultiplier(value)` altera as velocidades proporcionalmente; zero congela. `setSnowEnabled(false)` oculta a neve sem reiniciar offsets ou recriar imagens.
+- PlayScene reserva um intervalo entre estrada e neve próxima para entidades futuras. A prévia não captura ações de gameplay; a infraestrutura de teclado permanece disponível.
 
-O Canvas centralizado mantém sua proporção na janela. Game.initialize() passa por BootScene, aguarda uma lista vazia de recursos e ativa ValidationScene. Game.start()/stop()/resume() controlam o loop; destroy() remove listeners e encerra a cena. Os métodos pertencem à instância de Game, sem globais de depuração.
+Canvas centralizado, proporcional a 16:9 e com buffer fixo independente da janela/devicePixelRatio. CSS e Canvas preservam pixel art. Ative `debug: true` em gameConfig para FPS, delta, resolução, cena, imagens, carregamento, camadas, velocidades efetivas, offsets e multiplicador. Desativado, aparece somente o cenário.
 
-## Testes e validação
+| Camada | X/Y (px/s) | Escala | Opacidade | Ordem |
+| --- | --- | --- | --- | --- |
+| Prédios | -45 / 0 | 1 | 1 | 10 |
+| Neve distante | -90 / 45 | 0,5 | 0,35 | 20 |
+| Estrada | -300 / 0 | 1 | 1 | 30 |
+| Reserva de entidades | — | — | — | 40 |
+| Neve próxima | -360 / 90 | 1 | 0,65 | 50 |
 
-Testes determinísticos, sem dependências, com Node.js 22.7 ou superior (detecção nativa de ES Modules):
+Prédios e estrada repetem horizontalmente; neve nos dois eixos. Escala uniforme, sem espelhamento ou corte da origem. Multiplicador inicial 1 e neve habilitada.
+
+## Assets utilizados
+
+Todos em `assets/sprites/environment/`, preservados:
+
+| Arquivo | Dimensões | Formato / alpha |
+| --- | --- | --- |
+| buildings.png | 1920 × 1080 | PNG RGB, opaco |
+| road.png | 1920 × 1080 | PNG RGBA, alpha 0–255 |
+| snow.png | 1672 × 941 | PNG RGBA, alpha 0–231 |
+
+Os sprites de carro/personagem existentes no repositório não são utilizados nesta etapa.
+
+## Testes
+
+Node.js 22.7+ para testes determinísticos:
 
 ```sh
-node --test tests/core.test.mjs
+node --test tests/core.test.mjs tests/environment.test.mjs
 ```
 
-Em ambientes que bloqueiam subprocessos, use Node.js 24 com `node --test --test-isolation=none tests/core.test.mjs`.
+Integração sem bibliotecas: abra http://127.0.0.1:8000/tests/browser.html com a aba visível (23 verificações).
 
-Para integração com APIs reais do navegador, abra http://127.0.0.1:8000/tests/browser.html com a aba visível. O resultado aparece abaixo do Canvas. Essa página usa somente módulos nativos e exibe 16 verificações; não requer Node nem Playwright.
+Automação opcional com Node.js 22.7+ e Chrome instalado:
 
-Roteiro visual da aplicação:
+```sh
+node tests/run-browser.mjs
+```
 
-1. Abra a página e confirme o Canvas centralizado e ausência de erros no Console/Network.
-2. Ative debug e confirme FPS, delta, resolução 960 × 540, cena validation e zero imagens.
-3. Pressione W/seta para cima, Espaço e múltiplas teclas; confira as ações. Soltar uma tecla alternativa não deve liberar a ação enquanto a outra estiver pressionada.
-4. Troque de janela/aba e retorne: nenhuma tecla deve permanecer presa.
-5. Redimensione a janela para formatos largo, estreito e baixo; confira a proporção.
-6. Desative debug e confirme que resta apenas o fundo simples.
-7. Confira também a aplicação hospedada sob um subdiretório.
+O executável padrão é o Chrome do Windows; defina `CHROME_PATH` para outro Chromium. O runner usa HTTP/DevTools nativos, servidor em porta livre, navegador oculto e perfil temporário. Capturas ficam em `.tmp/`, ignorado pelo Git. Nenhuma biblioteca adicional é necessária.
 
-### Resultados da etapa 02
+Resultados executados: **18/18 testes Node** e **23/23 verificações por janela**, em 1280 × 800, 390 × 844 e 900 × 320 no Chrome headless. Bootstrap na raiz e no prefixo, animação, resize, centralização e alpha real passaram. Apenas três requisições de imagens por inicialização. Sem erros inesperados de console/JavaScript/HTTP. A falha simulada de road.png apresentou mensagem identificável.
 
-- **12 testes determinísticos passaram** no Node 24.19, com isolamento desativado devido à restrição de subprocessos do ambiente.
-- **16 verificações de integração passaram em cada uma de três janelas** no Chrome headless: 1280 × 800, 390 × 844 e 900 × 320.
-- Bootstrap validado pela raiz e pelo prefixo /VromVrom-PsychoBears/, sem erros de console, JavaScript ou respostas HTTP de erro.
-- Capturas inspecionadas confirmaram Canvas centralizado/proporcional, FPS e ação moveUp no debug.
-- Verificação de whitespace com git diff --check passou.
-
-A automação visual usou Python/Playwright e Chrome já instalados no ambiente; nenhuma dependência foi adicionada ao repositório. A primeira tentativa usou uma porta ocupada; a validação final utilizou servidor temporário em porta livre.
-
-Limites: os testes de assets simulam Image para verificar cache, concorrência e falhas; não foram adicionados sprites nem validada uma coleção real de PNG/WebP. BootScene carrega uma lista vazia. O leitor de manifests e as animações ficam para etapas futuras. A verificação visual automatizada cobre Chrome; outros navegadores e publicação real no GitHub Pages não foram executados. O debug reduz junto com o Canvas em telas estreitas.
-
-Consulte [arquitetura](docs/architecture.md) e [roadmap](docs/roadmap.md).
+Veja [relatório de entrega e limites](docs/environment-validation.md), [arquitetura](docs/architecture.md) e [roadmap](docs/roadmap.md). O relatório diferencia continuidade geométrica das transições presentes na arte.
 
 ## Estrutura de arquivos
 
@@ -83,7 +91,9 @@ Consulte [arquitetura](docs/architecture.md) e [roadmap](docs/roadmap.md).
 |   |   |-- enemies/
 |   |   |   `-- .gitkeep
 |   |   |-- environment/
-|   |   |   `-- .gitkeep
+|   |   |   |-- buildings.png
+|   |   |   |-- road.png
+|   |   |   `-- snow.png
 |   |   |-- pickups/
 |   |   |   `-- .gitkeep
 |   |   `-- player/
@@ -108,13 +118,16 @@ Consulte [arquitetura](docs/architecture.md) e [roadmap](docs/roadmap.md).
 |   `-- pickups.json
 |-- docs/
 |   |-- architecture.md
+|   |-- environment-validation.md
 |   `-- roadmap.md
 |-- src/
 |   |-- components/
+|   |   |-- ScrollingLayer.js
 |   |   |-- Animator.js
 |   |   |-- Hitbox.js
 |   |   `-- Transform.js
 |   |-- config/
+|   |   |-- environmentConfig.js
 |   |   |-- defaultSettings.js
 |   |   |-- gameConfig.js
 |   |   `-- keybindings.js
@@ -159,6 +172,7 @@ Consulte [arquitetura](docs/architecture.md) e [roadmap](docs/roadmap.md).
 |   |   |-- math.js
 |   |   `-- random.js
 |   |-- world/
+|   |   |-- Environment.js
 |   |   |-- BackgroundScroller.js
 |   |   |-- Camera.js
 |   |   `-- Road.js
@@ -167,6 +181,8 @@ Consulte [arquitetura](docs/architecture.md) e [roadmap](docs/roadmap.md).
 |   |-- .gitkeep
 |   |-- browser.html
 |   |-- browser.js
+|   |-- environment.test.mjs
+|   |-- run-browser.mjs
 |   `-- core.test.mjs
 |-- .gitignore
 |-- README.md

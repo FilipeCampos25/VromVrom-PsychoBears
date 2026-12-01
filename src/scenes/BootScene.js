@@ -1,8 +1,12 @@
-/** Initial loading point. No graphics are required for the core validation. */
+/** Loads all required images before PlayScene can enter. */
 export class BootScene {
-  constructor(assets) { this.assets = assets; }
+  constructor(assets, entries = []) { this.assets = assets; this.entries = entries; this.status = "pending"; }
   enter() {}
-  load() { return this.assets.loadAll([]); }
+  async load() {
+    this.status = "loading";
+    try { await this.assets.loadAll(this.entries); this.status = "ready"; }
+    catch (error) { this.status = "error"; throw error; }
+  }
   exit() {}
   update(deltaTime) {}
   render(renderer) {}

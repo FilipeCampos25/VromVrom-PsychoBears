@@ -29,4 +29,5 @@ body {
   width: auto;
   height: auto;
   background: var(--canvas-background);
+  image-rendering: pixelated;
 }
