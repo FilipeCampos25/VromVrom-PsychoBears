@@ -1,0 +1,124 @@
+// Optional real-browser verification with Node built-ins only. No production dependencies.
+// CHROME_PATH can select another Chromium executable. Screenshots go to ignored .tmp/.
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { readFile, mkdir, writeFile, mkdtemp, rm } from "node:fs/promises";
+import { resolve, extname, sep, join } from "node:path";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+
+const root = resolve(import.meta.dirname, "..");
+const prefix = "/VromVrom-PsychoBears";
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+let breakRoad = false;
+const server = createServer(async (req, res) => {
+  try {
+    let path = decodeURIComponent(new URL(req.url, "http://local").pathname);
+    if (path.startsWith(`${prefix}/`)) path = path.slice(prefix.length);
+    if (breakRoad && path.endsWith("/road.png")) { res.writeHead(404).end(); return; }
+    if (path.endsWith("/")) path += "index.html";
+    const file = resolve(root, `.${path}`);
+    if (!file.startsWith(root + sep)) throw new Error("Outside root");
+    res.setHeader("Content-Type", mime[extname(file)] ?? "application/octet-stream");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(await readFile(file));
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const profile = await mkdtemp(join(tmpdir(), "vrom-browser-"));
+const chrome = spawn(process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", [
+  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+  "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
+], { windowsHide: true, stdio: "ignore" });
+let launchError;
+chrome.on("error", (error) => { launchError = error; });
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+let socket;
+try {
+  let port;
+  for (let i = 0; i < 100; i++) {
+    if (launchError) throw launchError;
+    try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; break; }
+    catch { await delay(100); }
+  }
+  assert.ok(port, "Chrome started");
+  const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  socket = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
+  await new Promise((r, reject) => { socket.onopen = r; socket.onerror = reject; });
+  let sequence = 0;
+  const pending = new Map();
+  let failures = [], imageRequests = [];
+  socket.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.id) {
+      const item = pending.get(msg.id); pending.delete(msg.id);
+      if (msg.error) item.reject(new Error(JSON.stringify(msg.error))); else item.resolve(msg.result);
+    } else {
+      if (msg.method === "Runtime.exceptionThrown" ||
+          (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") ||
+          (msg.method === "Network.responseReceived" && msg.params.response.status >= 400)) failures.push(msg);
+      if (msg.method === "Network.requestWillBeSent" && msg.params.type === "Image" && /\.png/.test(msg.params.request.url)) imageRequests.push(msg.params.request.url);
+    }
+  };
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++sequence; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async (expression) => {
+    const result = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  };
+  const waitFor = async (expression) => {
+    for (let i = 0; i < 150; i++) { if (await evaluate(expression)) return; await delay(100); }
+    throw new Error(`Timeout: ${expression}`);
+  };
+  await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await mkdir(join(root, ".tmp"), { recursive: true });
+  for (const [width, height] of [[1280, 800], [390, 844], [900, 320]]) {
+    failures = []; imageRequests = [];
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: `${origin}${prefix}/tests/browser.html` });
+    await waitFor("Boolean(document.documentElement.dataset.result)");
+    const result = await evaluate("({status:document.documentElement.dataset.result, text:document.querySelector('#results').textContent})");
+    assert.equal(result.status, "pass", result.text);
+    assert.equal(failures.length, 0, JSON.stringify(failures));
+    assert.equal(imageRequests.length, 3);
+    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 3 image requests.`);
+  }
+  for (const base of ["", prefix]) {
+    failures = []; imageRequests = [];
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: `${origin}${base}/` });
+    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 3");
+    await delay(500);
+    const first = await evaluate("document.querySelector('canvas').toDataURL()");
+    await delay(1000);
+    assert.notEqual(await evaluate("document.querySelector('canvas').toDataURL()"), first, "Actual bootstrap animates");
+    for (const [width, height] of [[390, 844], [900, 320], [1280, 800]]) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      const geometry = await evaluate("(()=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect();return {w:c.width,h:c.height,ratio:r.width/r.height,x:r.x,y:r.y,right:r.right,bottom:r.bottom,centerX:r.x+r.width/2,centerY:r.y+r.height/2}})()");
+      assert.equal(geometry.w, 1920); assert.equal(geometry.h, 1080);
+      assert.ok(Math.abs(geometry.ratio - 16 / 9) < 0.01);
+      assert.ok(geometry.x >= 0 && geometry.y >= 0 && geometry.right <= width && geometry.bottom <= height);
+      assert.ok(Math.abs(geometry.centerX - width / 2) < 1 && Math.abs(geometry.centerY - height / 2) < 1);
+    }
+    const capture = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(root, ".tmp", base ? "environment-prefix.png" : "environment.png"), Buffer.from(capture.data, "base64"));
+    assert.equal(failures.length, 0, JSON.stringify(failures));
+    assert.equal(imageRequests.length, 3, "No image requests during animation or resize");
+    console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
+  }
+  breakRoad = true;
+  await send("Page.navigate", { url: `${origin}/` });
+  await waitFor("Boolean(document.querySelector('[role=alert]'))");
+  assert.match(await evaluate("document.querySelector('[role=alert]').textContent"), /road.*road\.png/);
+  console.log("Missing road: visible error identifies resource (expected HTTP/console error).");
+  await send("Browser.close").catch(() => {});
+} finally {
+  socket?.close(); chrome.kill(); server.close();
+  await delay(500);
+  // Only remove the exact temporary profile returned by mkdtemp.
+  await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+}

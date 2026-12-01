@@ -1,16 +1,16 @@
 # Roadmap
 
-As etapas 01 e 02 estão concluídas. Cada avanço posterior depende de autorização.
+As etapas 01, 02 e 03 estão concluídas no escopo implementado e testado. Cada avanço posterior depende de autorização.
 
-1. **Estrutura e configuração inicial — concluída:** módulos, Canvas, configurações e documentação.
-2. **Núcleo funcional — concluído:** Game, loop com delta/FPS, renderização básica, teclado, Boot/Validation, cache assíncrono PNG/WebP, debug e testes. Resultados e limites da validação estão no README.
-3. **Jogador:** usar a entrada existente para movimentação livre X/Y dentro da área jogável.
-4. **Mundo:** estrada infinita de três faixas e rolagem do cenário.
-5. **Recursos e animações:** definir e carregar manifests, usar o cache existente, implementar animações e separar dimensões visuais, físicas e hitboxes.
-6. **Inimigos e combate:** spawn, disparos, colisões, dano e três vidas.
+1. **Estrutura — concluída:** módulos, Canvas, configurações e documentação.
+2. **Núcleo — concluído:** ciclo de vida, loop com delta/FPS, teclado, cenas, cache e debug.
+3. **Ambiente visual — concluído:** 1920 × 1080, três PNGs, Boot → Play, quatro camadas, scrolling modular, parallax, neve diagonal, multiplicador, reserva para entidades e testes. Resultados e limites em [environment-validation.md](environment-validation.md).
+4. **Jogador — pendente de autorização:** revisar limites da estrada e dimensões físicas; movimentação livre X/Y. Os sprites disponíveis não são utilizados nesta etapa.
+5. **Recursos e animações:** manifests, animação, separação entre dimensões visuais, físicas e hitboxes.
+6. **Inimigos e combate:** spawn, disparos, colisões, dano e vidas.
 7. **Sobrevivência:** combustível, coletas e power-ups.
-8. **Progressão:** dificuldade, pontuação, distância e chefes.
-9. **Interfaces e preferências:** substituir a validação provisória pelo fluxo definitivo; Menu, HUD, Settings, Controls, Pause, GameOver, áudio e persistência.
-10. **Validação e publicação:** desempenho, acessibilidade, compatibilidade e publicação no GitHub Pages.
+8. **Progressão:** dificuldade, pontuação, distância e chefes; integrar o multiplicador do ambiente quando autorizado.
+9. **Interfaces e preferências:** substituir a entrada direta por menus; HUD, settings, controles, pausa, game over, áudio e persistência. Conectar a opção de neve à futura interface.
+10. **Validação e publicação:** dispositivos reais, outros navegadores, acessibilidade e GitHub Pages.
 
-A etapa 02 encerra no núcleo funcional, sem entidades ou movimentação. A carga de BootScene permanece vazia até existirem recursos reais. Resolução, combustível, volumes e opções visuais continuam provisórios. Identidade visual e arte serão definidas futuramente. Nenhum commit, push ou publicação faz parte desta entrega.
+A ordem foi ajustada ao pedido: ambiente antes do jogador. A etapa 03 não implementa gameplay. Assets originais preservados; revisões artísticas dependem de decisão separada. Nenhum commit, push, mudança de branch ou publicação integra esta entrega.

@@ -1,47 +1,53 @@
-# Arquitetura — núcleo funcional (etapa 02)
+# Arquitetura — ambiente visual (etapa 03)
 
-## Fluxo implementado
+## Inicialização e ciclo de vida
 
-O HTML carrega CSS e main.js como ES Module. O bootstrap cria Game, aguarda initialize() e chama start(), reportando falhas no console. Game cria Renderer, InputManager, AssetManager, SceneManager e GameLoop, registra BootScene e ValidationScene e aguarda boot.load() antes de ativar a validação. A lista inicial de imagens é vazia. Chamadas concorrentes de initialize compartilham a mesma promessa.
+HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(environmentConfig.assets) → PlayScene.enter() → Environment. Game.start() acontece após a carga. Inicializações concorrentes compartilham a promessa. Boot expõe pending/loading/ready/error; falhas identificam id e caminho e aparecem em um alerta HTML do bootstrap. Não há imagens substitutas.
 
-Cada frame executa Game.update(deltaTime), que atualiza somente a cena ativa e limpa as bordas do teclado em finally. Depois, Game.render() limpa/preenche o Canvas, renderiza a cena e desenha o debug quando habilitado.
+Game mantém Renderer, InputManager, AssetManager, SceneManager e GameLoop. O loop usa requestAnimationFrame, delta em segundos limitado a 0,1 s, primeiro frame e retomadas com delta zero. Tempo excedente após suspensão é descartado. Mudança de visibilidade limpa relógio e entrada. Exceções interrompem o loop. stop/resume/destroy e os contratos de SceneManager foram preservados.
 
-## Responsabilidades e contratos
+Cada update atualiza a cena e limpa bordas do teclado em finally. Cada render preenche o fundo, desenha a cena e o debug opcional. PlayScene não captura ações de gameplay nesta prévia. ValidationScene permanece como módulo legado, sem registro na inicialização normal. Boot → Play é provisório até os menus.
 
-| Módulo | API e responsabilidade |
+## Responsabilidades
+
+| Módulo | Responsabilidade |
 | --- | --- |
-| Game | initialize() assíncrono, start(), stop(), resume(), destroy(); acesso público a renderer, input, assets, scenes e loop. |
-| GameLoop | requestAnimationFrame, delta em segundos, FPS, start/stop idempotentes, cancelamento de quadros e proteção contra callbacks antigos. |
-| Renderer | Contexto 2D; beginFrame(), fillRect(), drawText(), drawImage(); resolução, fundo e suavização configuráveis. |
-| InputManager | attach(), setEnabled(), isDown(action), wasPressed(action), wasReleased(action), getPressedActions(), endFrame(), clear(), destroy(). |
-| SceneManager | register(name, scene), change(name), update(dt), render(renderer), clear(); current/currentName identificam a cena ativa. |
-| AssetManager | loadImage(id, src), loadAll([{ id, src }]), getImage(id), count (imagens únicas carregadas). |
-| utils/debug | Indicadores de execução independentes de gameplay. |
+| gameConfig | Resolução, fundo, suavização, limite do delta e debug. Gameplay reservado. |
+| environmentConfig | Caminhos, velocidades, escalas, alpha, offsets, ordem, neve, multiplicador e limites provisórios. |
+| AssetManager | Cache por URL normalizada, promessas/imagens compartilhadas, aliases e erros identificáveis. |
+| BootScene | Pré-carrega os três assets. |
+| PlayScene | Ciclo de vida do ambiente e intervalo para futuras entidades. |
+| ScrollingLayer | Asset, identificador, posição, dimensões, escala, velocidades, opacidade, visibilidade, ordem, offsets e repetição. |
+| BackgroundScroller | Deslocamento modular e renderização genérica de cópias contíguas. |
+| Environment | Ordenação, multiplicador, neve e desenho atrás/à frente das entidades. |
+| Road | Camada inteira e getPlayableBounds(); sem colisões. |
+| Renderer | Canvas 2D, resolução lógica e primitivas de desenho. |
+| utils/debug | Indicadores do núcleo, carregamento e ambiente. |
 
-As cenas implementam enter(), exit(), update(deltaTime) e render(renderer) síncronos. A carga assíncrona inicial é isolada em BootScene.load(), aguardada por Game. O destino é validado antes de sair da cena atual; repetir a cena ativa não repete enter. Registros duplicados, cenas desconhecidas e transições aninhadas geram erros. Uma falha em enter chama exit para limpar recursos e deixa o gerenciador sem cena ativa.
+Game aceita configuração de ambiente opcional no terceiro argumento. Velocidades não pertencem ao Renderer. Environment cria e ordena as camadas uma vez por entrada da cena. exit libera sua referência; as imagens permanecem no cache do Game. Não há criação de Image, requests ou camadas no loop.
 
-Listeners específicos de futuras cenas pertencem a enter/exit. Os listeners centrais são instalados uma vez e removidos em destroy. A propriedade capturesInput: true habilita teclado apenas na cena apropriada enquanto o loop roda; menus não precisam dessa propriedade. Toda transição limpa o teclado. Os módulos Menu, Play, Pause, Controls, Settings e GameOver permanecem reservados.
+## Coordenadas e repetição
 
-## Tempo e entrada
+Canvas lógico fixo em 1920 × 1080. CSS adapta a apresentação à janela, centraliza e preserva 16:9. imageSmoothingEnabled=false e image-rendering:pixelated. Não há ajuste do buffer por devicePixelRatio ou resize; offsets continuam intactos.
 
-O primeiro frame após start/resume recebe delta zero. Os seguintes usam a diferença entre timestamps do requestAnimationFrame, limitada por gameConfig.loop.maxDeltaTime (0,1 s). FPS usa pelo menos meio segundo de tempo real, sem limitar o intervalo. Mudanças de visibilidade limpam relógio e entradas. Erros de update/render param a execução e são reportados no console.
+Dimensões = dimensões naturais × escala uniforme. Prédios/estrada usam 1:1. Neve distante usa 0,5 (836 × 470,5) e próxima 1 (1672 × 941). x/y define a âncora; offset acumula velocidade × delta × multiplicador. Eixos repetidos normalizam por módulo positivo da dimensão, evitando crescimento indefinido. Eixos sem repetição mantêm deslocamento livre e uma única cópia nesse eixo.
 
-O passo é variável: comportamentos futuros em unidades por segundo devem multiplicar suas taxas por deltaTime. Não há física ou simulação de passo fixo. Tempo excedente após suspensão é descartado deliberadamente.
+BackgroundScroller calcula o primeiro tile antes da origem e a quantidade que cobre o viewport. Bordas adjacentes compartilham o mesmo arredondamento inteiro, evitando gaps ou sobreposição que duplicaria alpha. Na escala fracionária, a altura rasterizada pode alternar em um pixel; a proporção lógica é preservada. Não há espelhamento, recorte da origem ou alteração dos assets.
 
-O teclado usa KeyboardEvent.code e keybindings.js. Uma ação só é liberada quando sua última tecla associada é solta. Repetição não cria novas bordas. Um toque completo entre updates conserva as duas bordas até endFrame. Perda de foco ou foco em interfaces limpa as teclas sem sintetizar comandos.
+setSpeedMultiplier aceita valores finitos não negativos; zero congela, demais valores preservam a relação das velocidades. setSnowEnabled oculta a neve; os offsets continuam atualizando para retomada na fase corrente. A visibilidade individual permanece independente da opção de neve.
 
-Captura aceita eventos da janela, documento, body ou Canvas associado e bloqueia o padrão somente de códigos mapeados. Campos, elementos editáveis, botões e menus mantêm seus eventos; Ctrl/Alt/Meta e composição de texto são preservados. Escape é apenas consultável, sem menu ou pausa automática.
+## Composição
 
-## Imagens e apresentação
+Cor de fundo → prédios (10) → neve distante (20) → estrada inteira (30) → reserva de entidades (40) → neve próxima (50) → debug → futuras interfaces HTML/CSS.
 
-AssetManager aceita PNG/WebP e resolve URLs contra document.baseURI. Use caminhos como ./assets/... sem barra inicial para manter o prefixo do GitHub Pages. Requisições em andamento e imagens concluídas são compartilhadas pela URL normalizada, inclusive entre identificadores diferentes. Reassociar um identificador a outra URL gera erro. Falhas incluem identificador/caminho, liberam o cache para novas tentativas e rejeitam a promessa. getImage lança erro quando a imagem não está carregada.
+renderBehindEntities desenha ordens menores que entityOrder; renderInFrontOfEntities desenha ordens maiores ou iguais. PlayScene chama ambos e reserva o intervalo para entidades, ainda inexistentes.
 
-loadAll aceita entradas compatíveis com JSON, preparando um leitor futuro de manifests, ainda não implementado. Não há sprites fictícios ou recursos externos.
+Postes, árvores, calçada e reflexos pertencem a road.png e não são deslocados separadamente. Road disponibiliza limites provisórios x=0…1920, y=510…1080, abaixo da calçada. Revisar quando existirem dimensões físicas do jogador; não são hitboxes ou restrições ativas.
 
-O buffer do Canvas mantém 960 × 540 pixels lógicos; o CSS existente adapta a apresentação proporcionalmente à janela. Não há ajuste do buffer por devicePixelRatio. drawImage mantém o canal alpha PNG/WebP; imageSmoothingEnabled é configurado na inicialização. O debug é desenhado em coordenadas lógicas e reduz junto com o Canvas em janelas pequenas.
+## Recursos e limites
 
-## Limites preservados
+AssetManager resolve ./assets/... contra document.baseURI, preservando prefixos do GitHub Pages. São quatro camadas e três imagens: ambas as neves usam a mesma referência. Canvas source-over preserva alpha. A página de testes usa base relativo à raiz da aplicação para verificar o mesmo manifest sob prefixos.
 
-Entities, components, systems e world continuam reservados. Futuramente Transform/Hitbox representarão dados lógicos/físicos independentes da imagem, Animator/AnimationSystem cuidarão dos quadros e Renderer desenhará os sprites. Menus e HUD continuam destinados a HTML/CSS. SettingsManager, StorageManager e AudioManager não possuem implementação; defaultSettings não é aplicado nem persistido. Road/player em gameConfig continuam reservados.
+Nenhuma correção no algoritmo do GameLoop, Renderer, AssetManager ou SceneManager foi necessária. Game/Boot foram integrados à carga real e PlayScene. O bootstrap agora apresenta falhas de carga além do console. A infraestrutura de teclado permanece validada, sem captura na prévia.
 
-Sem build ou dependências de produção. Os testes determinísticos usam o runner nativo do Node; tests/browser.html verifica integração no navegador sem bibliotecas. Consulte README para comandos e resultados.
+Entities, animações, combate, colisões, combustível, áudio, menus, settings, HUD e persistência continuam reservados. Sem build ou dependências de produção. Consulte [validação](environment-validation.md).

@@ -5,13 +5,15 @@ import { InputManager } from "./InputManager.js";
 import { SceneManager } from "./SceneManager.js";
 import { AssetManager } from "./AssetManager.js";
 import { BootScene } from "../scenes/BootScene.js";
-import { ValidationScene } from "../scenes/ValidationScene.js";
+import { PlayScene } from "../scenes/PlayScene.js";
+import { environmentConfig } from "../config/environmentConfig.js";
 import { renderDebug } from "../utils/debug.js";
 
 /** Owns core services and their lifecycle; scenes supply update/render behavior. */
 export class Game {
-  constructor(canvas, config = gameConfig) {
+  constructor(canvas, config = gameConfig, environment = environmentConfig) {
     this.config = config;
+    this.environmentConfig = environment;
     this.initialized = false;
     this.destroyed = false;
     this.initialization = null;
@@ -48,14 +50,15 @@ export class Game {
       this.renderer.initialize(this.config.canvas);
       this.input.attach();
       document.addEventListener("visibilitychange", this.onVisibilityChange);
-      const boot = new BootScene(this.assets);
+      const boot = new BootScene(this.assets, this.environmentConfig.assets);
+      this.boot = boot;
       this.scenes.register("boot", boot);
-      this.scenes.register("validation", new ValidationScene());
+      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig));
       this.scenes.change("boot");
       this.render();
       await boot.load();
       if (this.destroyed) throw new Error("Game destroyed during initialization.");
-      this.scenes.change("validation");
+      this.scenes.change("play");
       this.initialized = true;
       this.render();
     } catch (error) {
