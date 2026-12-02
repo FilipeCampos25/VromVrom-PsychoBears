@@ -7,7 +7,7 @@ import { environmentConfig } from "../src/config/environmentConfig.js";
 
 const images = {
   buildings: { naturalWidth: 1920, naturalHeight: 1080 },
-  road: { naturalWidth: 1920, naturalHeight: 1080 },
+  road: { naturalWidth: 1672, naturalHeight: 941 },
   snow: { naturalWidth: 1672, naturalHeight: 941 },
 };
 const assets = { getImage: (id) => images[id] };
@@ -28,9 +28,9 @@ test("layers: independent speeds, shared image, uniform scales and bounded offse
   assert.equal(far.image, snow.image);
   near(far.width / far.height, images.snow.naturalWidth / images.snow.naturalHeight);
   env.update(1);
-  near(buildings.offsetX, 1875); near(road.offsetX, 1620);
-  near(far.offsetX, 83); near(far.offsetY, 142);
-  near(snow.offsetX, 259); near(snow.offsetY, 401);
+  near(buildings.offsetX, 1830); near(road.offsetX, 1170);
+  near(far.offsetX, 23); near(far.offsetY, 142);
+  near(snow.offsetX, 1491); near(snow.offsetY, 401);
   env.update(100000);
   for (const layer of env.layers) {
     assert.ok(layer.offsetX >= 0 && layer.offsetX < layer.width);
@@ -41,7 +41,7 @@ test("layers: independent speeds, shared image, uniform scales and bounded offse
 test("multiplier: changes all velocities together, zero freezes, bad input rejected", () => {
   const env = new Environment(assets);
   env.setSpeedMultiplier(2); env.update(0.5);
-  near(env.road.layer.offsetX, 1620);
+  near(env.road.layer.offsetX, 1170);
   env.setSpeedMultiplier(0);
   const before = env.layers.map((l) => [l.offsetX, l.offsetY]);
   env.update(100);

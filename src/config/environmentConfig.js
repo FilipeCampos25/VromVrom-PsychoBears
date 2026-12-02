@@ -8,14 +8,16 @@ export const environmentConfig = Object.freeze({
   speedMultiplier: 1,
   snowEnabled: true,
   entityOrder: 40,
-  // Provisional visual bounds below the curb; not collision geometry.
-  roadBounds: Object.freeze({ left: 0, right: 1920, top: 510, bottom: 1080 }),
+  // Curb ends at ~510 logical px. The upper limit applies to the hitbox (source
+  // Y=83); tires start near Y=108, ~24.48 px lower at the unchanged player scale.
+  // At top=486 tires remain on asphalt; upper body/rider may overlap the curb.
+  roadBounds: Object.freeze({ left: 0, right: 1920, top: 486, bottom: 1080 }),
   layers: Object.freeze([
-    { id: "buildings", assetId: "buildings", speedX: -45, order: 10 },
-    { id: "snow-far", assetId: "snow", speedX: -90, speedY: 45,
+    { id: "buildings", assetId: "buildings", speedX: -90, order: 10 },
+    { id: "snow-far", assetId: "snow", speedX: -150, speedY: 45,
       scale: 0.5, opacity: 0.35, offsetX: 173, offsetY: 97, repeatY: true, weather: true, order: 20 },
-    { id: "road", assetId: "road", speedX: -300, order: 30 },
-    { id: "snow-near", assetId: "snow", speedX: -360, speedY: 90,
+    { id: "road", assetId: "road", speedX: -750, scale: 1920 / 1672, order: 30 },
+    { id: "snow-near", assetId: "snow", speedX: -800, speedY: 90,
       scale: 1, opacity: 0.65, offsetX: 619, offsetY: 311, repeatY: true, weather: true, order: 50 },
   ].map(Object.freeze)),
 });

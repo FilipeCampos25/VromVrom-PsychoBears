@@ -45,6 +45,16 @@ export class Renderer {
     this.context.restore();
   }
 
+  drawBullet(x, y, { length, thickness, colors }) {
+    // Integer adjacent rectangles: one shared drawing routine, no graphic allocations.
+    const left = Math.round(x), top = Math.round(y - thickness / 2);
+    const width = Math.max(3, Math.round(length)), height = Math.round(thickness);
+    const tail = Math.round(width / 3), center = Math.round(width / 3);
+    this.fillRect(left, top, tail, height, colors.tail);
+    this.fillRect(left + tail, top, center, height, colors.center);
+    this.fillRect(left + tail + center, top, width - tail - center, height, colors.tip);
+  }
+
   drawImage(image, x, y, width = image.naturalWidth, height = image.naturalHeight) {
     // Canvas source-over compositing preserves PNG/WebP alpha automatically.
     this.context.drawImage(image, x, y, width, height);

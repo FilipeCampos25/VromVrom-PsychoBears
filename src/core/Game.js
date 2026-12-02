@@ -7,6 +7,7 @@ import { AssetManager } from "./AssetManager.js";
 import { BootScene } from "../scenes/BootScene.js";
 import { PlayScene } from "../scenes/PlayScene.js";
 import { environmentConfig } from "../config/environmentConfig.js";
+import { playerConfig } from "../config/playerConfig.js";
 import { renderDebug } from "../utils/debug.js";
 
 /** Owns core services and their lifecycle; scenes supply update/render behavior. */
@@ -50,10 +51,10 @@ export class Game {
       this.renderer.initialize(this.config.canvas);
       this.input.attach();
       document.addEventListener("visibilitychange", this.onVisibilityChange);
-      const boot = new BootScene(this.assets, this.environmentConfig.assets);
+      const boot = new BootScene(this.assets, [...this.environmentConfig.assets, ...playerConfig.assets]);
       this.boot = boot;
       this.scenes.register("boot", boot);
-      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig));
+      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas));
       this.scenes.change("boot");
       this.render();
       await boot.load();

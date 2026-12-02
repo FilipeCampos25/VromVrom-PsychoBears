@@ -1,53 +1,51 @@
-# Arquitetura — ambiente visual (etapa 03)
+﻿# Arquitetura — etapa 04
 
 ## Inicialização e ciclo de vida
 
-HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(environmentConfig.assets) → PlayScene.enter() → Environment. Game.start() acontece após a carga. Inicializações concorrentes compartilham a promessa. Boot expõe pending/loading/ready/error; falhas identificam id e caminho e aparecem em um alerta HTML do bootstrap. Não há imagens substitutas.
+HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(manifests do ambiente e jogador) → PlayScene.enter() → Environment + PlayerCar. Game.start() ocorre após carregar as 11 imagens. Inicializações concorrentes compartilham a promessa; falhas identificam recurso/caminho no alerta do bootstrap.
 
-Game mantém Renderer, InputManager, AssetManager, SceneManager e GameLoop. O loop usa requestAnimationFrame, delta em segundos limitado a 0,1 s, primeiro frame e retomadas com delta zero. Tempo excedente após suspensão é descartado. Mudança de visibilidade limpa relógio e entrada. Exceções interrompem o loop. stop/resume/destroy e os contratos de SceneManager foram preservados.
-
-Cada update atualiza a cena e limpa bordas do teclado em finally. Cada render preenche o fundo, desenha a cena e o debug opcional. PlayScene não captura ações de gameplay nesta prévia. ValidationScene permanece como módulo legado, sem registro na inicialização normal. Boot → Play é provisório até os menus.
+Game mantém Renderer, InputManager, AssetManager, SceneManager e GameLoop. O loop usa requestAnimationFrame, delta em segundos limitado a 0,1 s e delta zero no primeiro frame/retomada. Visibilidade limpa relógio e entrada; exceções interrompem o loop. Cada update entrega entrada à cena e limpa bordas em finally. PlayScene captura teclado enquanto o jogo roda; stop/destroy desabilitam captura. ValidationScene permanece legado, sem registro normal.
 
 ## Responsabilidades
 
 | Módulo | Responsabilidade |
 | --- | --- |
-| gameConfig | Resolução, fundo, suavização, limite do delta e debug. Gameplay reservado. |
-| environmentConfig | Caminhos, velocidades, escalas, alpha, offsets, ordem, neve, multiplicador e limites provisórios. |
-| AssetManager | Cache por URL normalizada, promessas/imagens compartilhadas, aliases e erros identificáveis. |
-| BootScene | Pré-carrega os três assets. |
-| PlayScene | Ciclo de vida do ambiente e intervalo para futuras entidades. |
-| ScrollingLayer | Asset, identificador, posição, dimensões, escala, velocidades, opacidade, visibilidade, ordem, offsets e repetição. |
-| BackgroundScroller | Deslocamento modular e renderização genérica de cópias contíguas. |
-| Environment | Ordenação, multiplicador, neve e desenho atrás/à frente das entidades. |
-| Road | Camada inteira e getPlayableBounds(); sem colisões. |
-| Renderer | Canvas 2D, resolução lógica e primitivas de desenho. |
-| utils/debug | Indicadores do núcleo, carregamento e ambiente. |
+| gameConfig | Resolução, fundo, suavização, delta máximo e debug |
+| environmentConfig | Manifest, camadas, velocidades, escala, neve e roadBounds |
+| playerConfig | Manifest explícito, dimensões, origem, hitbox, velocidades e tempos |
+| AssetManager / BootScene | Pré-carga/cache por URL, referências compartilhadas, erros identificáveis |
+| PlayScene | Coordenação de Environment/PlayerCar, atualização e ordem de desenho |
+| PlayerCar | Entidade única, movimento normalizado, composição de duas camadas |
+| Transform | Origem visual superior esquerda compartilhada |
+| Hitbox | Geometria física independente da arte, vinculada ao Transform; limites |
+| Animator / AnimationSystem | Referências/durações/estado de quadros / avanço em segundos com loop |
+| ScrollingLayer | Imagem, dimensões, velocidade, escala, alpha, offsets e repetição |
+| BackgroundScroller | Scrolling modular e cópias contíguas com bordas compartilhadas |
+| Environment / Road | Camadas, neve e multiplicador / estrada e limites configuráveis |
+| Renderer / utils/debug | Canvas 2D e primitivas / indicadores e retângulos de depuração |
 
-Game aceita configuração de ambiente opcional no terceiro argumento. Velocidades não pertencem ao Renderer. Environment cria e ordena as camadas uma vez por entrada da cena. exit libera sua referência; as imagens permanecem no cache do Game. Não há criação de Image, requests ou camadas no loop.
+## Coordenadas e composição
 
-## Coordenadas e repetição
+Canvas fixo em 1920 × 1080; CSS centraliza e escala a apresentação em 16:9. Buffer independente de resize/devicePixelRatio. Suavização desativada. Assets nunca são alterados.
 
-Canvas lógico fixo em 1920 × 1080. CSS adapta a apresentação à janela, centraliza e preserva 16:9. imageSmoothingEnabled=false e image-rendering:pixelated. Não há ajuste do buffer por devicePixelRatio ou resize; offsets continuam intactos.
+Prédios usam escala 1; estrada atual (1672 × 941) usa 1920/1672, preservando proporção. Neve distante usa 0,5 e próxima 1. Prédios/estrada repetem em X; neve em X/Y. Offsets acumulam velocidade × delta × multiplicador, normalizados pela dimensão. Bordas de tiles compartilham arredondamento, sem espelhamento ou corte de origem. Multiplicador zero congela; ocultar neve não reinicia a fase.
 
-Dimensões = dimensões naturais × escala uniforme. Prédios/estrada usam 1:1. Neve distante usa 0,5 (836 × 470,5) e próxima 1 (1672 × 941). x/y define a âncora; offset acumula velocidade × delta × multiplicador. Eixos repetidos normalizam por módulo positivo da dimensão, evitando crescimento indefinido. Eixos sem repetição mantêm deslocamento livre e uma única cópia nesse eixo.
+Ordem: prédios (10) → neve distante (20) → estrada/árvores/postes/reflexos (30) → carro e personagem (40) → neve próxima (50) → debug. Environment fornece renderBehindEntities/renderInFrontOfEntities. PlayerCar desenha carro antes da personagem usando exatamente o mesmo retângulo. Alpha source-over preservado.
 
-BackgroundScroller calcula o primeiro tile antes da origem e a quantidade que cobre o viewport. Bordas adjacentes compartilham o mesmo arredondamento inteiro, evitando gaps ou sobreposição que duplicaria alpha. Na escala fracionária, a altura rasterizada pode alternar em um pixel; a proporção lógica é preservada. Não há espelhamento, recorte da origem ou alteração dos assets.
+PlayerCar começa em (360,650), com visual 345,6 × 161,54 e escala uniforme 0,97904. Hitbox tem offset (10,83) e tamanho 330 × 80 em pixels do asset, multiplicados pela escala em playerConfig. Não deriva automaticamente do alpha nem inclui personagem. Hitbox referencia o mesmo Transform; dimensões físicas e visuais são independentes.
 
-setSpeedMultiplier aceita valores finitos não negativos; zero congela, demais valores preservam a relação das velocidades. setSnowEnabled oculta a neve; os offsets continuam atualizando para retomada na fase corrente. A visibilidade individual permanece independente da opção de neve.
+Road expõe limites X=0…1920 e Y=510…1080, abaixo da calçada. Movimento usa WASD/setas, normaliza diagonais, aplica 480 px/s por eixo e limita posição considerando geometria física e offsets. Faixas são referências visuais. O ambiente se desloca independentemente do jogador.
 
-## Composição
+## Animação e recursos
 
-Cor de fundo → prédios (10) → neve distante (20) → estrada inteira (30) → reserva de entidades (40) → neve próxima (50) → debug → futuras interfaces HTML/CSS.
+playerConfig contém o manifest explícito; PlayerCar ordena number numericamente e valida canvas comum 353 × 165. Cinco quadros do carro animam a 10 Hz. frameDurations permite tempos individuais em segundos, com precedência sobre fps. AnimationSystem usa fase modular e aceita quadro único; não altera geometria.
 
-renderBehindEntities desenha ordens menores que entityOrder; renderInFrontOfEntities desenha ordens maiores ou iguais. PlayScene chama ambos e reserva o intervalo para entidades, ainda inexistentes.
+Três quadros da personagem são pré-carregados, mas apenas o índice 0 (jester/1.png) é renderizado. Índices 1/2 reservados sem transições ou ligação a disparo. Nenhum Image, requisição ou listagem de diretório ocorre no loop. data/animations.json permanece reservado para evitar duplicação do manifest.
 
-Postes, árvores, calçada e reflexos pertencem a road.png e não são deslocados separadamente. Road disponibiliza limites provisórios x=0…1920, y=510…1080, abaixo da calçada. Revisar quando existirem dimensões físicas do jogador; não são hitboxes ou restrições ativas.
+Game aceita ambiente opcional no terceiro argumento. PlayScene recebe InputManager no terceiro argumento. exit libera Environment/PlayerCar; imagens ficam no cache de Game. Components e AnimationSystem são reutilizáveis sem dependência de combate.
 
-## Recursos e limites
+## Debug e escopo
 
-AssetManager resolve ./assets/... contra document.baseURI, preservando prefixos do GitHub Pages. São quatro camadas e três imagens: ambas as neves usam a mesma referência. Canvas source-over preserva alpha. A página de testes usa base relativo à raiz da aplicação para verificar o mesmo manifest sob prefixos.
+gameConfig.debug habilita FPS, delta, cena, ações, carregamento, camadas, offsets, posição, velocidade efetiva, tamanho visual, hitbox, limites, quadro do carro e estado da personagem. Limites em ciano, hitbox em amarelo. Desativado, nenhum overlay de debug é desenhado.
 
-Nenhuma correção no algoritmo do GameLoop, Renderer, AssetManager ou SceneManager foi necessária. Game/Boot foram integrados à carga real e PlayScene. O bootstrap agora apresenta falhas de carga além do console. A infraestrutura de teclado permanece validada, sem captura na prévia.
-
-Entities, animações, combate, colisões, combustível, áudio, menus, settings, HUD e persistência continuam reservados. Sem build ou dependências de produção. Consulte [validação](environment-validation.md).
+Sem combate, colisões com entidades, vidas, combustível, áudio, menus ou dependências externas. Campos legados de sobrevivência em gameConfig não são utilizados pelo jogador. Relatório histórico: [ambiente](environment-validation.md); entrega atual: [jogador](player-validation.md).
