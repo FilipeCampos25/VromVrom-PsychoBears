@@ -106,6 +106,11 @@ try {
     }
     const capture = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(root, ".tmp", base ? "environment-prefix.png" : "environment.png"), Buffer.from(capture.data, "base64"));
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp" });
+    await delay(1000);
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowUp", code: "ArrowUp" });
+    const upperLane = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(root, ".tmp", base ? "upper-lane-prefix.png" : "upper-lane.png"), Buffer.from(upperLane.data, "base64"));
     assert.equal(failures.length, 0, JSON.stringify(failures));
     assert.equal(imageRequests.length, 11, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);

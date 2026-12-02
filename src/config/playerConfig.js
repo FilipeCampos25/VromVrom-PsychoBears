@@ -19,7 +19,9 @@ export const playerConfig = Object.freeze({
     width: 330 * scale, height: 80 * scale }),
   speedX: 480,
   speedY: 480,
-  animation: Object.freeze({ fps: 10, frameDurations: null }),
+  // Five frames x six cycles = one visual wheel revolution per second at 30 FPS.
+  // Independent of road speed for now; scale only the car's animation clock.
+  animation: Object.freeze({ fps: 30, speedMultiplier: 1, frameDurations: null }),
   carFrames: Object.freeze(carFrames),
   jesterFrames: Object.freeze(jesterFrames),
   jesterStates: Object.freeze({ idle: 0, actionFirst: 1, actionAlternate: 2 }),

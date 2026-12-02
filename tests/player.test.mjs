@@ -76,6 +76,44 @@ test("movement and looping animation: equal time at 30/60/144 FPS", () => {
   assert.deepEqual(states, [0, 0, 0]);
 });
 
+test("upper lane: tires stay below the curb while upper artwork can overlap it", () => {
+  const p = make(); p.update(2, input("moveUp"));
+  const scale = p.visual.height / p.config.sourceSize.height;
+  near(p.y, 486 - p.hitbox.offsetY);
+  near(p.y, 510 - p.hitbox.offsetY - 24);
+  assert.ok(p.y < 510);
+  assert.ok(p.y + 108 * scale >= 510, "Top of tires remains on asphalt");
+  assert.ok(p.y + 163 * scale < 590 * 1920 / 1672, "Wheel base reaches upper lane");
+});
+
+test("car animation: 30 frames per revolution, fractional time and car-only multiplier", () => {
+  const p = make();
+  for (let frame = 1; frame <= 30; frame++) {
+    p.update(1 / 30, input());
+    assert.equal(p.animator.frameIndex, frame % 5);
+    assert.equal(p.jesterState, 0);
+  }
+  const states = [30, 60, 144].map((hz) => {
+    const car = make();
+    for (let n = 0; n < hz; n++) car.update(1 / hz, input());
+    car.update(0.047, input());
+    assert.equal(car.animator.frameIndex, 1);
+    near(car.animator.elapsed, 0.047);
+    return car.animator.frameIndex;
+  });
+  assert.deepEqual(states, [1, 1, 1]);
+  const fast = make({ ...playerConfig, animation: { ...playerConfig.animation, speedMultiplier: 2 } });
+  fast.update(0.02, input("moveRight"));
+  assert.equal(fast.animator.frameIndex, 1);
+  near(fast.animator.elapsed, 0.04);
+  near(fast.x, 360 + 480 * 0.02);
+  assert.equal(fast.jesterState, 0);
+  fast.update(0.01, input());
+  near(fast.animator.elapsed, 0.06);
+  fast.update(0.01, input());
+  assert.equal(fast.animator.frameIndex, 2);
+});
+
 test("animator: custom durations, FPS, wrap, static frame and invalid parameters", () => {
   const system = new AnimationSystem();
   const a = new Animator([1, 2, 3], { frameDurations: [0.1, 0.2, 0.4] });

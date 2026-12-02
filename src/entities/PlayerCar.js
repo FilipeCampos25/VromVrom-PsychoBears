@@ -33,7 +33,7 @@ export class PlayerCar {
   get x() { return this.transform.x; }
   get y() { return this.transform.y; }
   update(deltaTime, input) {
-    this.animationSystem.update(this.animator, deltaTime);
+    this.animationSystem.update(this.animator, deltaTime * (this.config.animation.speedMultiplier ?? 1));
     const dx = Number(input.isDown("moveRight")) - Number(input.isDown("moveLeft"));
     const dy = Number(input.isDown("moveDown")) - Number(input.isDown("moveUp"));
     const length = Math.hypot(dx, dy) || 1;
