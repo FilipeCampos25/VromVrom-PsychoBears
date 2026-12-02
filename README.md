@@ -1,6 +1,6 @@
 ﻿# VromVrom-PsychoBears
 
-Jogo 2D em JavaScript Vanilla, ES Modules, HTML5 Canvas 2D e CSS. A etapa 04 implementa jogador, movimentação livre e composição de sprites sobre o cenário infinito com parallax e neve. Sem combate nesta etapa.
+Jogo 2D em JavaScript Vanilla, ES Modules, HTML5 Canvas 2D e CSS. A etapa 05 adiciona disparos fictícios com Espaço, projéteis procedurais e animação da personagem, preservando jogador, cenário infinito, parallax e neve.
 
 ## Executar
 
@@ -14,8 +14,9 @@ Abra http://127.0.0.1:8000/. ES Modules exigem HTTP; não abra via file://. Sem 
 
 ## Controles e configuração
 
-WASD ou setas movimentam livremente pela estrada, inclusive diagonal normalizada. A personagem permanece em repouso; somente os cinco quadros do carro animam. O cenário se desloca independentemente da entrada.
+WASD ou setas movimentam livremente pela estrada, inclusive diagonal normalizada. Espaço dispara: toque rápido exibe o quadro 2 e retorna ao repouso; segurar alterna os quadros 2 e 3. Os cinco quadros do carro animam independentemente. O cenário se desloca independentemente da entrada.
 
+- [combatConfig.js](src/config/combatConfig.js): velocidade, tamanho, cores, origem, cadência, animação e redução de clarões. [Tabela de parâmetros e validação da etapa 05](docs/combat-validation.md).
 - [playerConfig.js](src/config/playerConfig.js): manifest explícito, origem (360,650), tamanho visual 345,6 × 161,54, velocidades 480 px/s por eixo, animação 10 Hz e hitbox configurável.
 - [environmentConfig.js](src/config/environmentConfig.js): camadas, assets, velocidades, escalas, neve e limites físicos X=0…1920, Y=510…1080.
 - [gameConfig.js](src/config/gameConfig.js): resolução lógica 1920 × 1080, suavização desativada, delta máximo 0,1 s. Ative debug para FPS, ações, estado do ambiente/jogador, limites em ciano e hitbox em amarelo.
@@ -32,7 +33,7 @@ WASD ou setas movimentam livremente pela estrada, inclusive diagonal normalizada
 
 ## Assets
 
-Preservados os arquivos locais: cinco PNGs car/1.png…5.png e três jester/1.png…3.png, todos 353 × 165 RGBA, em assets/sprites/player/. Os três estados da personagem são carregados; apenas jester/1.png é desenhado (índice 0).
+Preservados os arquivos locais: cinco PNGs car/1.png…5.png e três jester/1.png…3.png, todos 353 × 165 RGBA, em assets/sprites/player/. Os estados são pré-carregados: 1.png (índice 0, repouso), 2.png (índice 1, disparo) e 3.png (índice 2, alternativo).
 
 Em assets/sprites/environment/: buildings.png 1920 × 1080, road.png 1672 × 941 e snow.png 1672 × 941. A estrada atual difere da versão registrada na etapa 03; apenas sua escala de renderização foi ajustada uniformemente para preencher a tela. Alterações preexistentes nos assets foram preservadas.
 
@@ -41,13 +42,13 @@ Em assets/sprites/environment/: buildings.png 1920 × 1080, road.png 1672 × 941
 Node.js 22.7+:
 
 ```sh
-node --test tests/core.test.mjs tests/environment.test.mjs tests/player.test.mjs
+node --test tests/core.test.mjs tests/environment.test.mjs tests/player.test.mjs tests/combat.test.mjs
 node tests/run-browser.mjs
 ```
 
 O runner usa HTTP/DevTools nativos e Chrome headless, sem bibliotecas adicionais. CHROME_PATH permite selecionar outro Chromium; capturas em .tmp/, ignorado pelo Git. Também é possível abrir /tests/browser.html com a aba visível.
 
-Resultados: 24/24 testes Node e 36/36 verificações por janela no Chrome, em 1280 × 800, 390 × 844 e 900 × 320. Bootstrap na raiz/prefixo, resize, animação, teclado, alpha, parallax e neve passaram. Onze requisições de imagens por inicialização, nenhuma adicional no gameplay, sem erros inesperados de console/JavaScript/HTTP. Falha simulada da estrada produz alerta identificável.
+Resultados da etapa 05: 31/31 testes Node e 47/47 verificações por janela no Chrome, em 1280 × 800, 390 × 844 e 900 × 320. Bootstrap na raiz/prefixo, resize, animação, teclado, disparos, alpha, parallax e neve passaram. Onze requisições de imagens por inicialização, nenhuma adicional no gameplay, sem erros inesperados de console/JavaScript/HTTP. Falha simulada da estrada produz alerta identificável.
 
 Detalhes, arquivos alterados, parâmetros e limitações: [entrega do jogador](docs/player-validation.md). Veja também [arquitetura](docs/architecture.md), [roadmap](docs/roadmap.md) e [relatório histórico da etapa 03](docs/environment-validation.md).
 
@@ -62,4 +63,4 @@ Detalhes, arquivos alterados, parâmetros e limitações: [entrega do jogador](d
 - src/scenes/: BootScene e PlayScene; demais cenas continuam reservadas.
 - assets/, css/, data/, tests/ e docs/: recursos, apresentação, dados reservados, testes e documentação.
 
-Tamanhos, velocidades e hitbox são provisórios. Outros navegadores, dispositivos físicos e controles de toque não foram validados. Combate, sobrevivência, interfaces e demais etapas permanecem fora do escopo.
+Tamanhos, velocidades e hitbox são provisórios. Outros navegadores, dispositivos físicos e controles de toque não foram validados. Colisões, dano, sobrevivência, interfaces e demais etapas permanecem fora do escopo.

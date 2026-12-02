@@ -32,6 +32,9 @@ export class PlayerCar {
   }
   get x() { return this.transform.x; }
   get y() { return this.transform.y; }
+  localToScreen(offsetX, offsetY) {
+    return { x: this.x + offsetX * this.visual.width, y: this.y + offsetY * this.visual.height };
+  }
   update(deltaTime, input) {
     this.animationSystem.update(this.animator, deltaTime * (this.config.animation.speedMultiplier ?? 1));
     const dx = Number(input.isDown("moveRight")) - Number(input.isDown("moveLeft"));

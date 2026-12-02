@@ -23,7 +23,7 @@ export function renderDebug(game) {
     const { hitbox, bounds, visual, velocity } = player;
     lines.push(`Jogador: (${player.x.toFixed(1)}, ${player.y.toFixed(1)}) | v=(${velocity.x.toFixed(1)}, ${velocity.y.toFixed(1)}) px/s`);
     lines.push(`Visual: ${visual.width.toFixed(1)} x ${visual.height.toFixed(1)} | Hitbox: (${hitbox.x.toFixed(1)}, ${hitbox.y.toFixed(1)}) ${hitbox.width.toFixed(1)} x ${hitbox.height.toFixed(1)}`);
-    lines.push(`Carro: quadro ${player.animator.frameIndex} | Personagem: repouso (${player.jesterState})`);
+    lines.push(`Carro: quadro ${player.animator.frameIndex} | Personagem: ${player.shootingState} (${player.jesterState})`);
     lines.push(`Estrada: X=${bounds.left}…${bounds.right} Y=${bounds.top}…${bounds.bottom}`);
     const ctx = renderer.context;
     ctx.save(); ctx.lineWidth = 3;
@@ -32,6 +32,16 @@ export function renderDebug(game) {
     ctx.strokeStyle = "#ffff00";
     ctx.strokeRect(hitbox.x, hitbox.y, hitbox.width, hitbox.height);
     ctx.restore();
+    const combat = scenes.current?.combat;
+    if (combat) {
+      const { spawn, bullet } = combat.config;
+      const point = combat.getSpawnPoint();
+      lines.push(`Origem local: (${(spawn.offsetX * player.config.sourceSize.width).toFixed(1)}, ${(spawn.offsetY * player.config.sourceSize.height).toFixed(1)}) px do sprite | normalizada: (${spawn.offsetX.toFixed(4)}, ${spawn.offsetY.toFixed(4)})`);
+      lines.push(`Origem na tela: (${point.x.toFixed(1)}, ${point.y.toFixed(1)}) px`);
+      lines.push(`Projéteis: ${combat.bullets.length} | velocidade: ${bullet.speed} px/s | Espaço: ${input.isDown("shoot") ? "pressionado" : "solto"}`);
+      renderer.fillRect(Math.round(point.x) - 5, Math.round(point.y), 11, 1, "#00ff88");
+      renderer.fillRect(Math.round(point.x), Math.round(point.y) - 5, 1, 11, "#00ff88");
+    }
   }
   renderer.fillRect(12, 12, 1400, lines.length * 24 + 24, "rgba(255, 255, 255, 0.9)");
   lines.forEach((line, index) => renderer.drawText(line, 24, 24 + index * 24));

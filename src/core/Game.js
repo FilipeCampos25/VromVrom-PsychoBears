@@ -54,7 +54,7 @@ export class Game {
       const boot = new BootScene(this.assets, [...this.environmentConfig.assets, ...playerConfig.assets]);
       this.boot = boot;
       this.scenes.register("boot", boot);
-      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig, this.input));
+      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas));
       this.scenes.change("boot");
       this.render();
       await boot.load();

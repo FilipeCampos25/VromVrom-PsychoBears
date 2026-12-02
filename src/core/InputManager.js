@@ -10,6 +10,7 @@ export class InputManager {
     this.down = new Set();
     this.pressed = new Set();
     this.released = new Set();
+    this.clearVersion = 0;
     this.enabled = false;
     this.attached = false;
     this.onKeyDown = (event) => this.handleKey(event, true);
@@ -53,7 +54,7 @@ export class InputManager {
   wasReleased(action) { return this.released.has(action); }
   getPressedActions() { return Object.keys(this.bindings).filter((action) => this.isDown(action)); }
   endFrame() { this.pressed.clear(); this.released.clear(); }
-  clear() { this.down.clear(); this.endFrame(); }
+  clear() { this.down.clear(); this.endFrame(); this.clearVersion++; }
   setEnabled(enabled) { this.enabled = enabled; if (!enabled) this.clear(); }
 
   destroy() {

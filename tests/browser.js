@@ -78,6 +78,31 @@ try {
     Math.abs(player.hitbox.bottom - player.bounds.bottom) < 0.001, "Hitbox respeita limites no navegador");
   game.input.clear();
   Object.assign(player.transform, origin);
+  const key = (type, repeat = false) => document.body.dispatchEvent(new KeyboardEvent(type, { code: "Space", repeat, bubbles: true, cancelable: true }));
+  key("keydown"); key("keyup"); game.update(0.016);
+  check(scene.combat.bullets.length === 1 && player.jesterState === 1, "Toque entre frames gera projétil e mostra sprite 2");
+  game.update(0.06); check(player.jesterState === 1, "Disparo rápido mantém quadro visível");
+  game.update(0.06); check(player.jesterState === 0, "Disparo único retorna ao repouso");
+  key("keydown"); game.update(0);
+  const wheelBefore = player.animator.elapsed, roadBefore = environment.road.layer.offsetX;
+  const shotFrames = [player.jesterState];
+  for (let i = 0; i < 4; i++) { key("keydown", true); game.update(0.08); shotFrames.push(player.jesterState); }
+  check(shotFrames.join() === "1,2,1,2,1", "Disparo contínuo alterna exclusivamente sprites 2 e 3 apesar de key repeat");
+  check(player.animator.elapsed !== wheelBefore && environment.road.layer.offsetX !== roadBefore, "Rodas e estrada continuam durante disparos");
+  const spawnBefore = scene.combat.getSpawnPoint();
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyD", bubbles: true }));
+  game.update(0.1);
+  check(Math.abs(scene.combat.getSpawnPoint().x - spawnBefore.x - 48) < 0.001, "Origem acompanha movimentação durante disparo");
+  document.body.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyD", bubbles: true }));
+  key("keyup"); game.update(0.001); check(player.jesterState === 0, "Soltar disparo contínuo retorna ao repouso");
+  key("keydown"); game.update(0); window.dispatchEvent(new Event("blur")); game.update(0);
+  check(!game.input.isDown("shoot") && player.jesterState === 0, "Perda de foco limpa disparos e animação");
+  game.update(1.1); check(scene.combat.bullets.length === 0, "Projéteis são removidos automaticamente");
+  const bulletPixels = game.renderer.context;
+  game.renderer.drawBullet(100, 100, scene.combat.config.bullet);
+  check([...bulletPixels.getImageData(100, 99, 1, 1).data].join() === "235,165,40,255" &&
+    [...bulletPixels.getImageData(111, 99, 1, 1).data].join() === "255,244,161,255", "Canvas desenha traseira e ponta com paleta exata");
+  check(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length === requestsBefore, "Disparos não carregam imagens");
   document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
   let observed = false;
   scene.update = () => { updates++; observed = game.input.wasPressed("moveUp"); };
@@ -96,7 +121,7 @@ try {
   let labels = 0;
   const drawText = game.renderer.drawText.bind(game.renderer);
   game.renderer.drawText = (...args) => { labels++; drawText(...args); };
-  game.render(); check(labels === 16, "Debug exibe núcleo, ambiente, jogador, hitbox e limites");
+  game.render(); check(labels === 19, "Debug exibe núcleo, ambiente, jogador, hitbox, limites e disparos");
   game.config = { ...game.config, debug: false }; labels = 0;
   game.render(); check(labels === 0, "Debug pode ser desativado");
   const pixel = game.renderer.context.getImageData(900, 500, 1, 1).data;
