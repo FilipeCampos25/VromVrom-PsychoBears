@@ -16,7 +16,7 @@ try {
   check(game.scenes.currentName === "play" && game.boot.status === "ready", "Boot carrega antes de entrar em PlayScene");
   check(canvas.width === 1920 && canvas.height === 1080, "Resolução lógica 1920 x 1080");
   check(game.renderer.context.imageSmoothingEnabled === false, "Suavização configurável");
-  check(game.assets.count === 11, "Onze imagens reais pré-carregadas (ambiente e jogador)");
+  check(game.assets.count === 21, "21 imagens reais pré-carregadas (ambiente e jogador)");
   const environment = game.scenes.current.environment;
   check(environment.layers[1].image === environment.layers[3].image, "Neve compartilha a mesma referência");
   const probe = document.createElement("canvas"); probe.width = 1920; probe.height = 1080;
@@ -53,22 +53,30 @@ try {
   for (const [code, axis, sign] of [["KeyS", "y", 1], ["KeyA", "x", -1], ["KeyD", "x", 1],
     ["ArrowUp", "y", -1], ["ArrowDown", "y", 1], ["ArrowLeft", "x", -1], ["ArrowRight", "x", 1]]) {
     const before = player[axis];
+    const beforeFPS = player.currentWheelFPS;
     document.body.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
     game.update(0.1);
     document.body.dispatchEvent(new KeyboardEvent("keyup", { code, bubbles: true }));
     check(Math.abs(player[axis] - before - sign * 48) < 0.001, `${code} movimenta eixo correto`);
+    if (axis === "x") {
+      const target = sign > 0 ? 45 : 15;
+      check(player.targetWheelFPS === target &&
+        Math.abs(player.currentWheelFPS - target) < Math.abs(beforeFPS - target) &&
+        player.currentWheelFPS !== target, `${code}: rodas transitam suavemente para ${target} FPS`);
+    }
   }
+  game.update(0.08);
   const drawCalls = [];
   player.render({ drawImage: (...args) => drawCalls.push(args) });
   check(JSON.stringify(drawCalls[0].slice(1)) === JSON.stringify(drawCalls[1].slice(1)) &&
-    drawCalls[1][0] === game.assets.getImage("player-jester-1"), "Camadas usam mesmo destino, carro antes do repouso");
+    drawCalls[1][0] === game.assets.getImage("player-jester-neutral-1"), "Camadas usam mesmo destino, carro antes do repouso");
   ctx.clearRect(0, 0, 1920, 1080);
-  ctx.drawImage(game.assets.getImage("player-car-1"), 0, 0);
+  ctx.drawImage(game.assets.getImage("player-car-neutral-1"), 0, 0);
   check(ctx.getImageData(0, 164, 1, 1).data[3] === 0 && ctx.getImageData(170, 110, 1, 1).data[3] > 0,
     "Sprite preserva margem transparente e carro visível");
   const indices = new Set();
-  for (let i = 0; i < 10; i++) { game.update(0.1); indices.add(player.animator.frameIndex); }
-  check(indices.size === 5 && player.jesterState === 0, "Cinco quadros animam mantendo personagem em repouso");
+  for (let i = 0; i < 10; i++) { game.update(1 / 30); indices.add(player.animator.frameIndex); }
+  check(indices.size === 3 && player.jesterState === 0, "Three frames animam mantendo personagem em repouso");
   const origin = { x: player.x, y: player.y };
   for (const code of ["KeyD", "KeyS"]) document.body.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
   game.update(0.1);
@@ -76,6 +84,9 @@ try {
   game.update(100);
   check(Math.abs(player.hitbox.right - player.bounds.right) < 0.001 &&
     Math.abs(player.hitbox.bottom - player.bounds.bottom) < 0.001, "Hitbox respeita limites no navegador");
+  game.update(.1);
+  check(player.horizontalDisplacement === 0 && player.targetWheelFPS === 30 && player.currentWheelFPS < 45,
+    "Tecla mantida no limite horizontal retorna suavemente ao cruzeiro");
   game.input.clear();
   Object.assign(player.transform, origin);
   const key = (type, repeat = false) => document.body.dispatchEvent(new KeyboardEvent(type, { code: "Space", repeat, bubbles: true, cancelable: true }));
@@ -104,6 +115,37 @@ try {
     [...bulletPixels.getImageData(111, 99, 1, 1).data].join() === "255,244,161,255", "Canvas desenha traseira e ponta com paleta exata");
   check(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length === requestsBefore, "Disparos não carregam imagens");
   document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
+  game.input.clear();
+  const gallery = document.createElement("canvas"); gallery.id = "direction-gallery";
+  gallery.width = 1059; gallery.height = 555;
+  const gc = gallery.getContext("2d"); gc.fillStyle = "#555"; gc.fillRect(0, 0, 1059, 555);
+  for (const [row, direction, code] of [[0, "neutral", null], [1, "up", "KeyW"], [2, "down", "KeyS"]]) {
+    game.input.clear(); Object.assign(player.transform, origin);
+    if (code) document.body.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
+    game.update(.08);
+    check(player.visualDirection === direction, `Effective direction ${direction}`);
+    key("keydown"); key("keyup"); game.update(.001);
+    check(player.jesterState === 1, `Single shot ${direction}`);
+    game.update(.12); check(player.jesterState === 0, `Single returns idle ${direction}`);
+    key("keydown"); game.update(0); game.update(.08);
+    check(player.jesterState === 2, `Continuous alternate ${direction}`);
+    const elapsed = scene.combat.elapsed;
+    if (code) document.body.dispatchEvent(new KeyboardEvent("keyup", { code, bubbles: true }));
+    const nextCode = direction === "up" ? "KeyS" : "KeyW";
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { code: nextCode, bubbles: true }));
+    game.update(.001);
+    check(player.jesterState === 2 && scene.combat.elapsed > elapsed, `Burst survives direction switch ${direction}`);
+    for (let frame = 0; frame < 3; frame++) {
+      gc.drawImage(player.layers.car[direction][frame], frame * 353, row * 185, 353, 165);
+      gc.drawImage(player.layers.jester[direction][frame], frame * 353, row * 185, 353, 165);
+      gc.fillStyle = "white"; gc.fillText(`${direction} / ${frame + 1}`, frame * 353 + 10, row * 185 + 178);
+    }
+  }
+  document.body.append(gallery);
+  game.input.clear();
+  check(performance.getEntriesByType("resource").filter(r => r.initiatorType === "img").length === requestsBefore,
+    "Directional transitions use cached images only");
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
   let observed = false;
   scene.update = () => { updates++; observed = game.input.wasPressed("moveUp"); };
   game.update(0.016);
@@ -119,9 +161,13 @@ try {
   check(!game.loop.running && updates === stopped && !game.input.enabled, "Interrupção cancela loop e captura");
   game.resume(); check(game.loop.running, "Retomada disponível"); game.stop();
   let labels = 0;
+  const debugLines = [];
   const drawText = game.renderer.drawText.bind(game.renderer);
-  game.renderer.drawText = (...args) => { labels++; drawText(...args); };
-  game.render(); check(labels === 19, "Debug exibe núcleo, ambiente, jogador, hitbox, limites e disparos");
+  game.renderer.drawText = (...args) => { labels++; debugLines.push(args[0]); drawText(...args); };
+  game.render(); check(labels === 23, "Debug exibe núcleo, ambiente, jogador, hitbox, limites e disparos");
+  check(debugLines.some(line => line.includes("wheels:") && line.includes("FPS")) &&
+    debugLines.some(line => ["alvo=", "multiplicador=", "sprite=", "estado=", "delta X="].every(field => line.includes(field))),
+    "Debug inclui frequência atual, alvo, multiplicador, sprite, estado e deslocamento efetivo");
   game.config = { ...game.config, debug: false }; labels = 0;
   game.render(); check(labels === 0, "Debug pode ser desativado");
   const pixel = game.renderer.context.getImageData(900, 500, 1, 1).data;

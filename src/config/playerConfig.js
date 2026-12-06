@@ -1,13 +1,28 @@
 import { gameConfig } from "./gameConfig.js";
 
 const scale = gameConfig.canvas.width * 0.18 / 353;
-// Explicit manifest: file numbers are one-based; visual state indices are zero-based.
-const carFrames = [1, 2, 3, 4, 5].map((number) => Object.freeze({
-  number, id: `player-car-${number}`, src: `./assets/sprites/player/car/${number}.png`,
-}));
-const jesterFrames = [1, 2, 3].map((number) => Object.freeze({
-  number, id: `player-jester-${number}`, src: `./assets/sprites/player/jester/${number}.png`,
-}));
+// Explicit local manifest: no directory discovery; filenames start at 1.
+const directions = ["neutral", "up", "down"];
+const frameNumbers = [1, 2, 3]; // Three frames per direction, in playback order.
+// Source-pixel placement of the supplied cropped UP rider frames in the shared canvas.
+const jesterUpPlacement = Object.freeze([
+  Object.freeze({ width: 150, height: 111, x: 144, y: 0 }),
+  Object.freeze({ width: 184, height: 153, x: 144, y: 0 }),
+  Object.freeze({ width: 184, height: 153, x: 144, y: 0 }),
+]);
+const framesFor = (layer) => Object.freeze(Object.fromEntries(directions.map((direction) => [
+  direction, Object.freeze(frameNumbers.map((number) => Object.freeze({
+    ...(layer === "jester" && direction === "up" ? {
+      canvas: { ...jesterUpPlacement[number - 1],
+        sourceWidth: jesterUpPlacement[number - 1].width,
+        sourceHeight: jesterUpPlacement[number - 1].height, width: 353, height: 165 },
+    } : {}),
+    number, id: `player-${layer}-${direction}-${number}`,
+    src: `./assets/sprites/player/${layer}/${direction}/${number}.png`,
+  }))),
+])));
+const carFrames = framesFor("car");
+const jesterFrames = framesFor("jester");
 
 /** Provisional logical pixels and seconds; no survival or combat state. */
 export const playerConfig = Object.freeze({
@@ -19,11 +34,31 @@ export const playerConfig = Object.freeze({
     width: 330 * scale, height: 80 * scale }),
   speedX: 480,
   speedY: 480,
-  // Five frames x six cycles = one visual wheel revolution per second at 30 FPS.
-  // Independent of road speed for now; scale only the car's animation clock.
-  animation: Object.freeze({ fps: 30, speedMultiplier: 1, frameDurations: null }),
-  carFrames: Object.freeze(carFrames),
+  // Wheel playback only; independent of road speed and physical movement.
+  wheelAnimation: Object.freeze({
+    baseFPS: 30, // Cruise frequency, in frames per second.
+    frameCount: frameNumbers.length, // Shared numeric sequence: 1 -> 2 -> 3.
+    accelerationMultiplier: 1.5, // Forward movement: baseFPS times this value.
+    decelerationMultiplier: 0.5, // Backward movement; playback stays forward.
+    accelerationResponse: 4.5, // Exponential response in s^-1; higher is faster.
+    decelerationResponse: 4.5, // Response while moving backward, in s^-1.
+    recoveryResponse: 4.5, // Response toward cruise without horizontal motion.
+    minFPS: 15, // Lower playback limit, in frames per second.
+    maxFPS: 45, // Upper playback limit, in frames per second.
+  }),
+  directional: Object.freeze({
+    enabled: true, // Boolean: false forces neutral without changing gameplay.
+    neutralDelay: 0.08, // Seconds without effective vertical displacement (80 ms).
+    // Shared car/rider translation in logical pixels; never changes the hitbox.
+    offsets: Object.freeze({
+      neutral: Object.freeze({ x: 0, y: 0 }),
+      up: Object.freeze({ x: 0, y: 0 }),
+      down: Object.freeze({ x: 0, y: 0 }),
+    }),
+  }),
+  framesPerDirection: frameNumbers.length, // Frame count per layer/direction.
+  carFrames,
   jesterFrames: Object.freeze(jesterFrames),
   jesterStates: Object.freeze({ idle: 0, actionFirst: 1, actionAlternate: 2 }),
-  assets: Object.freeze([...carFrames, ...jesterFrames]),
+  assets: Object.freeze([...Object.values(carFrames).flat(), ...Object.values(jesterFrames).flat()]),
 });

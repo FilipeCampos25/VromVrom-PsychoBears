@@ -12,7 +12,9 @@ export class CombatSystem {
     player.jesterState = config.animation.idleFrame; player.shootingState = "idle";
   }
   getSpawnPoint() {
-    return this.player.localToScreen(this.config.spawn.offsetX, this.config.spawn.offsetY);
+    const offset = this.config.spawn.directionalOffsets?.[this.player.visualDirection];
+    return this.player.localToScreen(this.config.spawn.offsetX + (offset?.x ?? 0),
+      this.config.spawn.offsetY + (offset?.y ?? 0));
   }
   spawn(age = 0) {
     const { x, y } = this.getSpawnPoint();
