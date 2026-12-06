@@ -1,6 +1,6 @@
 ﻿# VromVrom-PsychoBears
 
-Jogo 2D em JavaScript Vanilla, ES Modules, HTML5 Canvas 2D e CSS. A etapa 05 adiciona disparos fictícios com Espaço, projéteis procedurais e animação da personagem, preservando jogador, cenário infinito, parallax e neve.
+Jogo 2D em JavaScript Vanilla, ES Modules, HTML5 Canvas 2D e CSS. A etapa 05.1 integra perspectivas neutral/up/down; a etapa 05 adiciona disparos fictícios com Espaço, projéteis procedurais e animação da personagem, preservando jogador, cenário infinito, parallax e neve.
 
 ## Executar
 
@@ -14,13 +14,15 @@ Abra http://127.0.0.1:8000/. ES Modules exigem HTTP; não abra via file://. Sem 
 
 ## Controles e configuração
 
-WASD ou setas movimentam livremente pela estrada, inclusive diagonal normalizada. Espaço dispara: toque rápido exibe o quadro 2 e retorna ao repouso; segurar alterna os quadros 2 e 3. Os cinco quadros do carro animam independentemente. O cenário se desloca independentemente da entrada.
+Etapa 05.2: rodas com cruzeiro em 30 FPS, aceleração até 45 FPS e desaceleração até 15 FPS, conforme deslocamento horizontal efetivo, com transições suaves e fase compartilhada. [Parâmetros e testes da animação dinâmica](docs/wheel-animation-validation.md).
+
+WASD ou setas movimentam livremente pela estrada, inclusive diagonal normalizada. Espaço dispara: toque rápido exibe o quadro 2 e retorna ao repouso; segurar alterna os quadros 2 e 3. Os três quadros do carro animam independentemente. O cenário se desloca independentemente da entrada.
 
 - [combatConfig.js](src/config/combatConfig.js): velocidade, tamanho, cores, origem, cadência, animação e redução de clarões. [Tabela de parâmetros e validação da etapa 05](docs/combat-validation.md).
-- [playerConfig.js](src/config/playerConfig.js): manifest explícito, origem (360,650), tamanho visual 345,6 × 161,54, velocidades 480 px/s por eixo, animação 10 Hz e hitbox configurável.
+- [playerConfig.js](src/config/playerConfig.js): manifest explícito, origem (360,650), tamanho visual 345,6 × 161,54, velocidades 480 px/s por eixo, animação 30 FPS e hitbox configurável.
 - [environmentConfig.js](src/config/environmentConfig.js): camadas, assets, velocidades, escalas, neve e limites físicos X=0…1920, Y=510…1080.
 - [gameConfig.js](src/config/gameConfig.js): resolução lógica 1920 × 1080, suavização desativada, delta máximo 0,1 s. Ative debug para FPS, ações, estado do ambiente/jogador, limites em ciano e hitbox em amarelo.
-- Game → BootScene pré-carrega 11 imagens → PlayScene coordena Environment e PlayerCar. Carro/personagem compartilham origem, escala e retângulo de destino, preservando transparência.
+- Game → BootScene pré-carrega 21 imagens → PlayScene coordena Environment e PlayerCar. Carro/personagem compartilham origem, escala e retângulo de destino, preservando transparência.
 - Environment.setSpeedMultiplier(0) congela o cenário; setSnowEnabled(false) oculta neve sem reiniciar offsets. Canvas centralizado em 16:9, com buffer fixo independente da janela.
 
 | Camada | Velocidade X/Y (px/s) | Escala | Alpha | Ordem |
@@ -33,7 +35,9 @@ WASD ou setas movimentam livremente pela estrada, inclusive diagonal normalizada
 
 ## Assets
 
-Preservados os arquivos locais: cinco PNGs car/1.png…5.png e três jester/1.png…3.png, todos 353 × 165 RGBA, em assets/sprites/player/. Os estados são pré-carregados: 1.png (índice 0, repouso), 2.png (índice 1, disparo) e 3.png (índice 2, alternativo).
+18 PNGs em `assets/sprites/player/{car,jester}/{neutral,up,down}/{1,2,3}.png`. As duas camadas usam a mesma direção, definida pelo deslocamento vertical efetivo. Retorno a neutral após 80 ms sem deslocamento; a física responde imediatamente. Rodas entre 15 e 45 FPS mantêm fase entre direções; disparos mantêm seus temporizadores.
+
+Os três arquivos jester/up vieram recortados. Conforme autorizado, AssetManager os acomoda em canvas 353 × 165 durante a carga, em (144,0), sem alterar PNGs ou escala. [Configurações e validação 05.1](docs/directional-validation.md).
 
 Em assets/sprites/environment/: buildings.png 1920 × 1080, road.png 1672 × 941 e snow.png 1672 × 941. A estrada atual difere da versão registrada na etapa 03; apenas sua escala de renderização foi ajustada uniformemente para preencher a tela. Alterações preexistentes nos assets foram preservadas.
 
@@ -48,7 +52,7 @@ node tests/run-browser.mjs
 
 O runner usa HTTP/DevTools nativos e Chrome headless, sem bibliotecas adicionais. CHROME_PATH permite selecionar outro Chromium; capturas em .tmp/, ignorado pelo Git. Também é possível abrir /tests/browser.html com a aba visível.
 
-Resultados da etapa 05: 31/31 testes Node e 47/47 verificações por janela no Chrome, em 1280 × 800, 390 × 844 e 900 × 320. Bootstrap na raiz/prefixo, resize, animação, teclado, disparos, alpha, parallax e neve passaram. Onze requisições de imagens por inicialização, nenhuma adicional no gameplay, sem erros inesperados de console/JavaScript/HTTP. Falha simulada da estrada produz alerta identificável.
+Resultados da etapa 05.1: 34 testes Node e 63 verificações por janela no Chrome (1280 × 800, 390 × 844 e 900 × 320). 21 imagens por inicialização (18 jogador + 3 ambiente), sem novas requisições durante gameplay. Ver relatório 05.1 para composição e limites.
 
 Detalhes, arquivos alterados, parâmetros e limitações: [entrega do jogador](docs/player-validation.md). Veja também [arquitetura](docs/architecture.md), [roadmap](docs/roadmap.md) e [relatório histórico da etapa 03](docs/environment-validation.md).
 

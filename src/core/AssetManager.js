@@ -3,6 +3,7 @@ export class AssetManager {
   constructor({ createImage = () => new Image(), baseURL = document.baseURI } = {}) {
     this.createImage = createImage;
     this.baseURL = baseURL;
+    this.prepared = new Map();
     this.images = new Map();
     this.requests = new Map();
     this.identifiers = new Map();
@@ -50,13 +51,25 @@ export class AssetManager {
   }
 
   getImage(id) {
-    const image = this.images.get(this.identifiers.get(id));
+    const image = this.prepared.get(id) ?? this.images.get(this.identifiers.get(id));
     if (!image) throw new Error(`Image is not loaded: ${id}`);
     return image;
   }
 
   // Accepts JSON-compatible entries; a future manifest loader can feed this method.
   loadAll(entries) {
-    return Promise.all(entries.map(({ id, src }) => this.loadImage(id, src)));
+    return Promise.all(entries.map(async ({ id, src, canvas }) => {
+      const image = await this.loadImage(id, src);
+      if (!canvas) return image;
+      if (image.naturalWidth !== canvas.sourceWidth || image.naturalHeight !== canvas.sourceHeight) {
+        throw new Error(`Unexpected cropped sprite dimensions: ${src}`);
+      }
+      // Prepare once before gameplay; preserve source pixels and transparent margins.
+      const surface = document.createElement("canvas");
+      surface.width = canvas.width; surface.height = canvas.height;
+      surface.getContext("2d").drawImage(image, canvas.x, canvas.y);
+      this.prepared.set(id, surface);
+      return surface;
+    }));
   }
 }

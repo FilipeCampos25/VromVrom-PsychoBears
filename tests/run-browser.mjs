@@ -83,15 +83,17 @@ try {
     await waitFor("Boolean(document.documentElement.dataset.result)");
     const result = await evaluate("({status:document.documentElement.dataset.result, text:document.querySelector('#results').textContent})");
     assert.equal(result.status, "pass", result.text);
+    const gallery = await evaluate("document.querySelector('#direction-gallery').toDataURL().split(',')[1]");
+    await writeFile(join(root, ".tmp", "directions.png"), Buffer.from(gallery, "base64"));
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 11);
-    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 11 image requests.`);
+    assert.equal(imageRequests.length, 21);
+    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 21 image requests.`);
   }
   for (const base of ["", prefix]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${origin}${base}/` });
-    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 11");
+    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 21");
     await delay(500);
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
@@ -117,7 +119,7 @@ try {
     await writeFile(join(root, ".tmp", base ? "shooting-prefix.png" : "shooting.png"), Buffer.from(shooting.data, "base64"));
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space" });
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 11, "No image requests during animation or resize");
+    assert.equal(imageRequests.length, 21, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
   }
   breakRoad = true;

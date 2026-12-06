@@ -1,8 +1,8 @@
-﻿# Arquitetura — etapa 04
+﻿# Arquitetura — etapa 05.1
 
 ## Inicialização e ciclo de vida
 
-HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(manifests do ambiente e jogador) → PlayScene.enter() → Environment + PlayerCar. Game.start() ocorre após carregar as 11 imagens. Inicializações concorrentes compartilham a promessa; falhas identificam recurso/caminho no alerta do bootstrap.
+HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(manifests do ambiente e jogador) → PlayScene.enter() → Environment + PlayerCar. Game.start() ocorre após carregar as 21 imagens. Inicializações concorrentes compartilham a promessa; falhas identificam recurso/caminho no alerta do bootstrap.
 
 Game mantém Renderer, InputManager, AssetManager, SceneManager e GameLoop. O loop usa requestAnimationFrame, delta em segundos limitado a 0,1 s e delta zero no primeiro frame/retomada. Visibilidade limpa relógio e entrada; exceções interrompem o loop. Cada update entrega entrada à cena e limpa bordas em finally. PlayScene captura teclado enquanto o jogo roda; stop/destroy desabilitam captura. ValidationScene permanece legado, sem registro normal.
 
@@ -38,9 +38,13 @@ Road expõe limites X=0…1920 e Y=510…1080, abaixo da calçada. Movimento usa
 
 ## Animação e recursos
 
-playerConfig contém o manifest explícito; PlayerCar ordena number numericamente e valida canvas comum 353 × 165. Cinco quadros do carro animam a 10 Hz. frameDurations permite tempos individuais em segundos, com precedência sobre fps. AnimationSystem usa fase modular e aceita quadro único; não altera geometria.
+playerConfig declara 18 sprites em car/jester e neutral/up/down. AssetManager prepara os recortes jester/up em canvas 353 x 165 antes de PlayScene; PlayerCar valida todas as camadas. O manifest usa caminhos relativos e nenhuma listagem de pastas.
 
-Três quadros da personagem são pré-carregados, mas apenas o índice 0 (jester/1.png) é renderizado. Índices 1/2 reservados sem transições ou ligação a disparo. Nenhum Image, requisição ou listagem de diretório ocorre no loop. data/animations.json permanece reservado para evitar duplicação do manifest.
+PlayerCar seleciona visualDirection pelo deslocamento Y efetivo depois de Hitbox.constrain. O retorno a neutral ocorre depois de 0,08 s sem deslocamento. directional.enabled=false usa somente neutral. Ambas as camadas consultam esse estado e compartilham o destino.
+
+Um Animator de rodas usa cruzeiro de 30 FPS e frequência dinâmica de 15 a 45 FPS, independente do ambiente. PlayerCar usa deslocamento horizontal efetivo para definir o alvo e integra a transição exponencial no relógio existente. Trocar imagens preserva fase e tempo residual. Parâmetros e testes estão em [validação 05.2](wheel-animation-validation.md). CombatSystem e AnimationSystem preservam os tempos de disparo e os quadros 1/2 da rajada (base zero). Bullet permanece horizontal; apenas a origem visual recebe offsets por perspectiva.
+
+Detalhes da composicao autorizada, parametros e testes: [etapa 05.1](directional-validation.md).
 
 Game aceita ambiente opcional no terceiro argumento. PlayScene recebe InputManager no terceiro argumento. exit libera Environment/PlayerCar; imagens ficam no cache de Game. Components e AnimationSystem são reutilizáveis sem dependência de combate.
 
@@ -48,4 +52,4 @@ Game aceita ambiente opcional no terceiro argumento. PlayScene recebe InputManag
 
 gameConfig.debug habilita FPS, delta, cena, ações, carregamento, camadas, offsets, posição, velocidade efetiva, tamanho visual, hitbox, limites, quadro do carro e estado da personagem. Limites em ciano, hitbox em amarelo. Desativado, nenhum overlay de debug é desenhado.
 
-Sem combate, colisões com entidades, vidas, combustível, áudio, menus ou dependências externas. Campos legados de sobrevivência em gameConfig não são utilizados pelo jogador. Relatório histórico: [ambiente](environment-validation.md); entrega atual: [jogador](player-validation.md).
+Com disparos; sem colisões com entidades, vidas, combustível, áudio, menus ou dependências externas. Campos legados de sobrevivência em gameConfig não são utilizados pelo jogador. Relatório histórico: [ambiente](environment-validation.md); entrega atual: [jogador](player-validation.md).

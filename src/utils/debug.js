@@ -24,6 +24,10 @@ export function renderDebug(game) {
     lines.push(`Jogador: (${player.x.toFixed(1)}, ${player.y.toFixed(1)}) | v=(${velocity.x.toFixed(1)}, ${velocity.y.toFixed(1)}) px/s`);
     lines.push(`Visual: ${visual.width.toFixed(1)} x ${visual.height.toFixed(1)} | Hitbox: (${hitbox.x.toFixed(1)}, ${hitbox.y.toFixed(1)}) ${hitbox.width.toFixed(1)} x ${hitbox.height.toFixed(1)}`);
     lines.push(`Carro: quadro ${player.animator.frameIndex} | Personagem: ${player.shootingState} (${player.jesterState})`);
+    lines.push(`Direction: ${player.visualDirection} | delta Y: ${player.verticalDisplacement.toFixed(3)} px | wheels: ${player.currentWheelFPS.toFixed(2)} FPS`);
+    lines.push(`Rodas: alvo=${player.targetWheelFPS.toFixed(2)} FPS | multiplicador=${(player.currentWheelFPS / player.config.wheelAnimation.baseFPS).toFixed(3)} | sprite=${player.animator.frameIndex} | estado=${player.wheelState} | delta X=${player.horizontalDisplacement.toFixed(3)} px`);
+    lines.push(`Car: ${player.config.carFrames[player.visualDirection][player.animator.frameIndex].src}`);
+    lines.push(`Jester: ${player.config.jesterFrames[player.visualDirection][player.jesterState].src}`);
     lines.push(`Estrada: X=${bounds.left}…${bounds.right} Y=${bounds.top}…${bounds.bottom}`);
     const ctx = renderer.context;
     ctx.save(); ctx.lineWidth = 3;

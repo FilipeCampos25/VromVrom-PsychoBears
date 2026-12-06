@@ -19,13 +19,30 @@ export class PlayerCar {
     this.velocity = { x: 0, y: 0 };
     const loadFrames = (entries) => [...entries].sort((a, b) => a.number - b.number).map(({ id }) => {
       const image = assets.getImage(id);
-      if (image.naturalWidth !== config.sourceSize.width || image.naturalHeight !== config.sourceSize.height) {
+      if (!image || (image.naturalWidth ?? image.width) !== config.sourceSize.width || (image.naturalHeight ?? image.height) !== config.sourceSize.height) {
         throw new Error(`Unexpected player sprite dimensions: ${id}; expected ${config.sourceSize.width}x${config.sourceSize.height}.`);
       }
       return image;
     });
-    this.layers = { car: loadFrames(config.carFrames), jester: loadFrames(config.jesterFrames) };
-    this.animator = new Animator(this.layers.car, config.animation);
+    const loadDirections = (sets) => Object.fromEntries(["neutral", "up", "down"].map((direction) => {
+      if (sets[direction]?.length !== config.framesPerDirection) {
+        throw new Error(`Unexpected player frame count: ${direction}`);
+      }
+      return [direction, loadFrames(sets[direction])];
+    }));
+    this.layers = { car: loadDirections(config.carFrames), jester: loadDirections(config.jesterFrames) };
+    this.visualDirection = "neutral";
+    this.verticalDisplacement = 0;
+    this.neutralElapsed = 0;
+    if (config.wheelAnimation.frameCount !== this.layers.car.neutral.length) {
+      throw new Error("Wheel frame count must match directional sprites.");
+    }
+    this.animator = new Animator(this.layers.car.neutral, { fps: config.wheelAnimation.baseFPS });
+    this.currentWheelFPS = Math.min(config.wheelAnimation.maxFPS,
+      Math.max(config.wheelAnimation.minFPS, config.wheelAnimation.baseFPS));
+    this.targetWheelFPS = this.currentWheelFPS;
+    this.wheelState = "cruise";
+    this.horizontalDisplacement = 0;
     this.animationSystem = new AnimationSystem();
     this.jesterState = config.jesterStates.idle;
     this.hitbox.constrain(bounds);
@@ -33,10 +50,12 @@ export class PlayerCar {
   get x() { return this.transform.x; }
   get y() { return this.transform.y; }
   localToScreen(offsetX, offsetY) {
-    return { x: this.x + offsetX * this.visual.width, y: this.y + offsetY * this.visual.height };
+    const offset = this.config.directional.offsets[this.visualDirection];
+    return { x: this.x + offset.x + offsetX * this.visual.width,
+      y: this.y + offset.y + offsetY * this.visual.height };
   }
   update(deltaTime, input) {
-    this.animationSystem.update(this.animator, deltaTime * (this.config.animation.speedMultiplier ?? 1));
+    if (!Number.isFinite(deltaTime) || deltaTime < 0) throw new Error("Player deltaTime must be finite seconds >= 0.");
     const dx = Number(input.isDown("moveRight")) - Number(input.isDown("moveLeft"));
     const dy = Number(input.isDown("moveDown")) - Number(input.isDown("moveUp"));
     const length = Math.hypot(dx, dy) || 1;
@@ -44,13 +63,45 @@ export class PlayerCar {
     this.transform.x += dx / length * this.speedX * deltaTime;
     this.transform.y += dy / length * this.speedY * deltaTime;
     this.hitbox.constrain(this.bounds);
+    this.horizontalDisplacement = this.x - oldX;
+    this.updateWheels(deltaTime);
+    this.verticalDisplacement = this.y - oldY;
+    if (!this.config.directional.enabled) {
+      this.visualDirection = "neutral";
+      this.neutralElapsed = 0;
+    } else if (this.verticalDisplacement !== 0) {
+      this.visualDirection = this.verticalDisplacement < 0 ? "up" : "down";
+      this.neutralElapsed = 0;
+    } else {
+      this.neutralElapsed += deltaTime;
+      if (this.neutralElapsed + 1e-10 >= this.config.directional.neutralDelay) this.visualDirection = "neutral";
+    }
+    // Swap cached references only; the single wheel clock and residual phase survive.
+    this.animator.frames = this.layers.car[this.visualDirection];
     this.velocity.x = deltaTime > 0 ? (this.x - oldX) / deltaTime : 0;
     this.velocity.y = deltaTime > 0 ? (this.y - oldY) / deltaTime : 0;
   }
+  updateWheels(deltaTime) {
+    const config = this.config.wheelAnimation;
+    const dx = this.horizontalDisplacement;
+    this.wheelState = dx > 0 ? "acceleration" : dx < 0 ? "deceleration" : "cruise";
+    const multiplier = dx > 0 ? config.accelerationMultiplier : dx < 0 ? config.decelerationMultiplier : 1;
+    const response = dx > 0 ? config.accelerationResponse : dx < 0 ? config.decelerationResponse : config.recoveryResponse;
+    this.targetWheelFPS = Math.min(config.maxFPS, Math.max(config.minFPS, config.baseFPS * multiplier));
+    const difference = this.currentWheelFPS - this.targetWheelFPS;
+    const smoothing = -Math.expm1(-response * deltaTime);
+    // Exact integral of the exponential FPS curve: phase is refresh-rate independent.
+    const framesAdvanced = response > 0
+      ? this.targetWheelFPS * deltaTime + difference * smoothing / response
+      : this.currentWheelFPS * deltaTime;
+    this.currentWheelFPS += (this.targetWheelFPS - this.currentWheelFPS) * smoothing;
+    // elapsed * baseFPS is our single fractional wheel phase; AnimationSystem wraps it.
+    this.animationSystem.update(this.animator, framesAdvanced / config.baseFPS);
+  }
   render(renderer) {
-    const { x, y } = this.transform;
+    const { x, y } = this.localToScreen(0, 0);
     const { width, height } = this.visual;
     renderer.drawImage(this.animator.currentFrame, x, y, width, height);
-    renderer.drawImage(this.layers.jester[this.jesterState], x, y, width, height);
+    renderer.drawImage(this.layers.jester[this.visualDirection][this.jesterState], x, y, width, height);
   }
 }
