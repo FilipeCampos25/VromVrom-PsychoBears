@@ -22,7 +22,7 @@ export class CombatSystem {
     bullet.update(age);
     this.bullets.push(bullet);
   }
-  update(deltaTime, input, width, height) {
+  update(deltaTime, input, width, height, enemies = [], waves = null) {
     for (const bullet of this.bullets) bullet.update(deltaTime);
     if (this.clearVersion !== input.clearVersion) {
       this.elapsed = Infinity; this.held = false;
@@ -45,10 +45,40 @@ export class CombatSystem {
     }
     this.held = held;
     this.player.animationSystem.updateShooting(this.player, this.elapsed, held, this.config.animation);
+    this.resolveHits(enemies, waves, width);
     // Compact in place, keeping collections bounded without a new array each frame.
     let count = 0;
     for (const bullet of this.bullets) if (bullet.isActive(width, height)) this.bullets[count++] = bullet;
     this.bullets.length = count;
+  }
+  resolveHits(enemies, waves, width) {
+    for (const bullet of this.bullets) {
+      if (!bullet.active) continue;
+      let first = null, firstTime = Infinity;
+      for (const enemy of enemies) {
+        if (!enemy.active) continue;
+        const box = enemy.hitbox, half = bullet.config.thickness / 2;
+        if (bullet.y + half < box.y || bullet.y - half > box.bottom) continue;
+        // Sweep in relative space over only the time both entities existed.
+        const duration = Math.min(bullet.stepDuration, enemy.stepDuration);
+        const bulletStart = bullet.x - bullet.config.speed * duration;
+        const enemyStart = box.x + enemy.speed * duration;
+        const relative = bulletStart - enemyStart;
+        const speed = bullet.config.speed + enemy.speed;
+        const entry = Math.max(0, (-bullet.config.length - relative) / speed);
+        const leave = (box.width - relative) / speed;
+        const ageAtStart = bullet.age - duration;
+        if (entry > leave || entry > duration + 1e-10 ||
+            ageAtStart + entry >= bullet.config.maxLifetime ||
+            bulletStart + bullet.config.speed * entry >= width) continue;
+        const time = entry - duration;
+        if (time < firstTime) { first = enemy; firstTime = time; }
+      }
+      if (first) {
+        bullet.active = false;
+        if (first.takeDamage(this.config.bulletDamage)) waves.recordKill(first.config.scoreReward);
+      }
+    }
   }
   render(renderer) { for (const bullet of this.bullets) bullet.render(renderer); }
 }

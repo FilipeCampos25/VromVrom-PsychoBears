@@ -2,10 +2,18 @@
 export const environmentConfig = Object.freeze({
   assets: Object.freeze([
     { id: "buildings", src: "./assets/sprites/environment/buildings.png" },
-    { id: "road", src: "./assets/sprites/environment/road.png" },
+    { id: "road", src: "./assets/sprites/environment/road/1.png" },
+    { id: "road-trees", src: "./assets/sprites/environment/road/2.png" },
+    { id: "road-lamp-off", src: "./assets/sprites/environment/road/3.png" },
     { id: "snow", src: "./assets/sprites/environment/snow.png" },
   ].map(Object.freeze)),
   speedMultiplier: 1,
+  roadVariants: Object.freeze({
+    enabled: true,
+    preventImmediateRepeat: true,
+    weights: Object.freeze({ standard: 0.70, trees: 0.15, lampOff: 0.15 }),
+    assetIds: Object.freeze({ standard: "road", trees: "road-trees", lampOff: "road-lamp-off" }),
+  }),
   snowEnabled: true,
   entityOrder: 40,
   // Curb ends at ~510 logical px. The upper limit applies to the hitbox (source

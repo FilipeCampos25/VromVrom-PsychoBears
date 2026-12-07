@@ -5,12 +5,13 @@ import { Road } from "./Road.js";
 
 /** Coordinates the environment only. Snow layers share a single cached image. */
 export class Environment {
-  constructor(assets, config = environmentConfig) {
+  constructor(assets, config = environmentConfig, random = Math.random) {
     this.layers = config.layers.map((layer) => new ScrollingLayer(assets.getImage(layer.assetId), layer))
       .sort((a, b) => a.order - b.order);
     this.scroller = new BackgroundScroller();
     this.entityOrder = config.entityOrder;
-    this.road = new Road(this.layers.find((layer) => layer.id === "road"), config.roadBounds);
+    this.road = new Road(this.layers.find((layer) => layer.id === "road"), config.roadBounds,
+      assets, config.roadVariants, random);
     this.setSpeedMultiplier(config.speedMultiplier);
     this.setSnowEnabled(config.snowEnabled);
   }
@@ -24,12 +25,14 @@ export class Environment {
   update(deltaTime) {
     if (!Number.isFinite(deltaTime) || deltaTime < 0) throw new Error("Environment deltaTime must be finite seconds >= 0.");
     for (const layer of this.layers) this.scroller.update(layer, deltaTime, this.speedMultiplier);
+    this.road.update(deltaTime, this.speedMultiplier);
   }
 
   renderRange(renderer, minimum, maximum) {
     for (const layer of this.layers) {
       if (layer.order >= minimum && layer.order < maximum && (!layer.weather || this.snowEnabled)) {
-        this.scroller.render(layer, renderer);
+        if (layer === this.road.layer) this.road.render(renderer, this.scroller);
+        else this.scroller.render(layer, renderer);
       }
     }
   }

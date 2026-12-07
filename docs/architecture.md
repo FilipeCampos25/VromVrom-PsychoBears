@@ -2,7 +2,7 @@
 
 ## Inicialização e ciclo de vida
 
-HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(manifests do ambiente e jogador) → PlayScene.enter() → Environment + PlayerCar. Game.start() ocorre após carregar as 21 imagens. Inicializações concorrentes compartilham a promessa; falhas identificam recurso/caminho no alerta do bootstrap.
+HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(manifests do ambiente, jogador e inimigos) → PlayScene.enter() → Environment + PlayerCar. Game.start() ocorre após carregar as 29 imagens. Inicializações concorrentes compartilham a promessa; falhas identificam recurso/caminho no alerta do bootstrap.
 
 Game mantém Renderer, InputManager, AssetManager, SceneManager e GameLoop. O loop usa requestAnimationFrame, delta em segundos limitado a 0,1 s e delta zero no primeiro frame/retomada. Visibilidade limpa relógio e entrada; exceções interrompem o loop. Cada update entrega entrada à cena e limpa bordas em finally. PlayScene captura teclado enquanto o jogo roda; stop/destroy desabilitam captura. ValidationScene permanece legado, sem registro normal.
 
@@ -53,3 +53,11 @@ Game aceita ambiente opcional no terceiro argumento. PlayScene recebe InputManag
 gameConfig.debug habilita FPS, delta, cena, ações, carregamento, camadas, offsets, posição, velocidade efetiva, tamanho visual, hitbox, limites, quadro do carro e estado da personagem. Limites em ciano, hitbox em amarelo. Desativado, nenhum overlay de debug é desenhado.
 
 Com disparos; sem colisões com entidades, vidas, combustível, áudio, menus ou dependências externas. Campos legados de sobrevivência em gameConfig não são utilizados pelo jogador. Relatório histórico: [ambiente](environment-validation.md); entrega atual: [jogador](player-validation.md).
+
+## Inimigos, impactos e progress?o
+
+Enemy reutiliza Transform, Hitbox (exclusivamente impactos), Animator e AnimationSystem. EnemySystem armazena pares de imagens em cache, entidades e IDs; SpawnSystem sorteia intervalos e Y cont?nuo dentro da interse??o estrada/alcance do cano. A margem superior de 24 px mant?m o visual abaixo de Y=510 sem alterar roadBounds ou jogador. Inst?ncias guardam onda e imagens de origem.
+
+PlayScene atualiza ambiente, jogador, inimigos e combate, depois remove alvos inativos/fora da tela. CombatSystem faz varredura relativa horizontal contra ret?ngulos, incluindo o movimento do inimigo, comprimento/espessura do proj?til e o tempo de coexist?ncia quando uma entidade nasce durante o frame. Resolve o primeiro alvo antes de descartar proj?teis fora do viewport; cada proj?til ? consumido uma vez. A geometria n?o restringe nenhum movimento.
+
+WaveSystem guarda score/kills e deriva a onda, limitada a tr?s. A recompensa s? ocorre quando takeDamage retorna uma nova elimina??o. HUD provis?rio pertence ? apresenta??o da cena; detalhes pertencem a utils/debug. restart limpa entrada e recria os sistemas; exit libera refer?ncias. Sem altera??o da composi??o do jogador, estrada, parallax, neve ou rodas.

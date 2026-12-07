@@ -8,6 +8,7 @@ import { BootScene } from "../scenes/BootScene.js";
 import { PlayScene } from "../scenes/PlayScene.js";
 import { environmentConfig } from "../config/environmentConfig.js";
 import { playerConfig } from "../config/playerConfig.js";
+import { enemyConfig } from "../config/enemyConfig.js";
 import { renderDebug } from "../utils/debug.js";
 
 /** Owns core services and their lifecycle; scenes supply update/render behavior. */
@@ -51,7 +52,7 @@ export class Game {
       this.renderer.initialize(this.config.canvas);
       this.input.attach();
       document.addEventListener("visibilitychange", this.onVisibilityChange);
-      const boot = new BootScene(this.assets, [...this.environmentConfig.assets, ...playerConfig.assets]);
+      const boot = new BootScene(this.assets, [...this.environmentConfig.assets, ...playerConfig.assets, ...enemyConfig.assets]);
       this.boot = boot;
       this.scenes.register("boot", boot);
       this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas));
