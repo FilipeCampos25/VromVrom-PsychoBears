@@ -1,6 +1,6 @@
 # Roadmap
 
-As etapas 01 a 05.1 estão concluídas no escopo implementado e testado. Cada avanço posterior depende de autorização.
+As etapas 01 a 06 estão concluídas no escopo implementado e testado. Cada avanço posterior depende de autorização.
 
 1. **Estrutura — concluída:** módulos, Canvas, configurações e documentação.
 2. **Núcleo — concluído:** ciclo de vida, loop com delta/FPS, teclado, cenas, cache e debug.

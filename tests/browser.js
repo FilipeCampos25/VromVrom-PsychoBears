@@ -1,5 +1,8 @@
 import { Game } from "../src/core/Game.js";
 import { gameConfig } from "../src/config/gameConfig.js";
+import { Bullet } from "../src/entities/Bullet.js";
+import { enemyConfig } from "../src/config/enemyConfig.js";
+import { Environment } from "../src/world/Environment.js";
 
 const results = document.querySelector("#results");
 const canvas = document.querySelector("canvas");
@@ -16,7 +19,7 @@ try {
   check(game.scenes.currentName === "play" && game.boot.status === "ready", "Boot carrega antes de entrar em PlayScene");
   check(canvas.width === 1920 && canvas.height === 1080, "Resolução lógica 1920 x 1080");
   check(game.renderer.context.imageSmoothingEnabled === false, "Suavização configurável");
-  check(game.assets.count === 21, "21 imagens reais pré-carregadas (ambiente e jogador)");
+  check(game.assets.count === 29, "29 imagens reais pré-carregadas (ambiente e jogador)");
   const environment = game.scenes.current.environment;
   check(environment.layers[1].image === environment.layers[3].image, "Neve compartilha a mesma referência");
   const probe = document.createElement("canvas"); probe.width = 1920; probe.height = 1080;
@@ -164,16 +167,78 @@ try {
   const debugLines = [];
   const drawText = game.renderer.drawText.bind(game.renderer);
   game.renderer.drawText = (...args) => { labels++; debugLines.push(args[0]); drawText(...args); };
-  game.render(); check(labels === 23, "Debug exibe núcleo, ambiente, jogador, hitbox, limites e disparos");
+  game.render(); check(labels === 26 + scene.enemies.enemies.length, "Debug exibe núcleo, ambiente, jogador, hitbox, limites e disparos");
+  check(debugLines.some(line => line.includes("Segmentos (esquerda -> direita):") && line.includes("[road")),
+    "Debug identifica variantes, ordem, número e posição dos segmentos");
   check(debugLines.some(line => line.includes("wheels:") && line.includes("FPS")) &&
     debugLines.some(line => ["alvo=", "multiplicador=", "sprite=", "estado=", "delta X="].every(field => line.includes(field))),
     "Debug inclui frequência atual, alvo, multiplicador, sprite, estado e deslocamento efetivo");
   game.config = { ...game.config, debug: false }; labels = 0;
-  game.render(); check(labels === 0, "Debug pode ser desativado");
+  game.render(); check(labels === 1, "Debug pode ser desativado");
   const pixel = game.renderer.context.getImageData(900, 500, 1, 1).data;
   check(pixel[3] === 255 && pixel[0] !== 255, "Ambiente composto no Canvas real");
   const rect = canvas.getBoundingClientRect();
   check(Math.abs(rect.width / rect.height - 16 / 9) < 0.01, "Apresentação mantém proporção");
+  const roadEnvironment = new Environment(game.assets);
+  roadEnvironment.setSnowEnabled(false);
+  const roadGallery = document.createElement("canvas");
+  roadGallery.id = "road-gallery"; roadGallery.width = 1920; roadGallery.height = 720;
+  document.body.append(roadGallery);
+  const galleryContext = roadGallery.getContext("2d");
+  let pairIndex = 0;
+  for (const a of roadEnvironment.road.options) for (const b of roadEnvironment.road.options) {
+    if (a === b) continue;
+    roadEnvironment.road.segments = [a, b];
+    roadEnvironment.road.distance = a.width / 2;
+    game.renderer.beginFrame();
+    roadEnvironment.renderBehindEntities(game.renderer);
+    const x = (pairIndex % 3) * 640, y = Math.floor(pairIndex / 3) * 360;
+    galleryContext.drawImage(canvas, x, y, 640, 360);
+    galleryContext.fillStyle = "white"; galleryContext.font = "20px sans-serif";
+    galleryContext.fillText(`${a.id} -> ${b.id}`, x + 12, y + 24);
+    pairIndex++;
+  }
+  check(pairIndex === 6, "Seis transições entre variantes reais renderizadas para inspeção");
+  for (let i = 0; i < 100; i++) {
+    roadEnvironment.update(3);
+    check(roadEnvironment.road.segments[0].id !== roadEnvironment.road.segments[1].id,
+      `Transição ${i + 1} sem repetição imediata`);
+  }
+  check(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length === requestsBefore,
+    "Transições reutilizam exclusivamente as imagens pré-carregadas");
+  scene.restart();
+  for (const { id } of enemyConfig.assets) {
+    const image = game.assets.getImage(id);
+    check(image.complete && image.naturalWidth === 165 && image.naturalHeight === 165, `Enemy loaded: ${id}`);
+  }
+  const enemyGallery = document.createElement("canvas");
+  enemyGallery.id = "enemy-gallery"; enemyGallery.width = 990; enemyGallery.height = 210;
+  const eg = enemyGallery.getContext("2d");
+  eg.fillStyle = "#d4d9df"; eg.fillRect(0, 0, 990, 210);
+  enemyConfig.assets.forEach(({id}, index) => {
+    eg.drawImage(game.assets.getImage(id), index * 165, 0);
+    eg.fillStyle = "#202020"; eg.font = "15px monospace"; eg.fillText(id, index * 165 + 8, 190);
+  });
+  document.body.append(enemyGallery);
+  const target = scene.enemies.create();
+  check(target.x > 1920 && target.y >= 510 && target.y + 165 <= 1056, "Enemy spawns outside viewport inside road");
+  for (let i = 0; i < 5; i++) {
+    target.transform.x = 600; target.transform.y = 600;
+    target.update(.1); target.stepDuration = .1;
+    const bullet = new Bullet(400, 650, scene.combat.config.bullet); bullet.update(.1);
+    scene.combat.bullets = [bullet]; scene.combat.resolveHits([target], scene.waves, 1920);
+    check(target.hp === 250 - 50 * (i + 1) && !bullet.active, `Real scene hit ${i + 1}`);
+  }
+  scene.enemies.cleanup();
+  check(scene.waves.score === 100 && scene.waves.kills === 1 && scene.enemies.enemies.length === 0, "One kill awards 100 and removes target");
+  scene.waves.score = 2500; const wave2 = scene.enemies.create();
+  scene.waves.score = 5000; const wave3 = scene.enemies.create();
+  check(wave2.wave === 2 && wave3.wave === 3 && wave2.animator.frames[0] === game.assets.getImage("enemy-2-1"), "New waves use cached matching art");
+  wave2.transform.x = 900; wave3.transform.x = 1200;
+  game.render();
+  scene.restart();
+  check(scene.waves.score === 0 && scene.waves.currentWave === 1 && scene.enemies.enemies.length === 0 && scene.combat.bullets.length === 0, "Restart resets entire match");
+  check(performance.getEntriesByType("resource").filter(r => r.initiatorType === "img").length === requestsBefore, "Enemy animation and waves issue no new image requests");
   game.destroy(); game.destroy();
   check(!game.input.attached && game.scenes.current === null, "Destruição remove listeners e cena");
   const invalid = new Game(document.createElement("canvas"), { ...gameConfig, canvas: { width: 0, height: 1 } });

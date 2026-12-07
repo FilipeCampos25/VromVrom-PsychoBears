@@ -13,6 +13,9 @@ export function renderDebug(game) {
   lines.push(`Carregamento: ${game.boot?.status ?? "pending"}`);
   const environment = scenes.current?.environment;
   if (environment) {
+    const segments = environment.road.getDebugSegments();
+    lines.push(`Segmentos (esquerda -> direita): ${segments.length ? segments.map((s) =>
+      `#${s.number} ${s.id} [${s.assetId}] X=${s.x.toFixed(1)}`).join(" | ") : "standard (variacoes desativadas)"}`);
     lines.push(`Camadas: ${environment.layers.length} | Multiplicador: ${environment.speedMultiplier} | Neve: ${environment.snowEnabled}`);
     for (const layer of environment.layers) {
       lines.push(`${layer.id}: v=(${layer.speedX * environment.speedMultiplier}, ${layer.speedY * environment.speedMultiplier}) px/s | offset=(${layer.offsetX.toFixed(2)}, ${layer.offsetY.toFixed(2)})`);
@@ -47,6 +50,20 @@ export function renderDebug(game) {
       renderer.fillRect(Math.round(point.x), Math.round(point.y) - 5, 1, 11, "#00ff88");
     }
   }
-  renderer.fillRect(12, 12, 1400, lines.length * 24 + 24, "rgba(255, 255, 255, 0.9)");
-  lines.forEach((line, index) => renderer.drawText(line, 24, 24 + index * 24));
+  const enemies = scenes.current?.enemies;
+  const waves = scenes.current?.waves;
+  if (enemies) {
+    lines.push(`Inimigos: ${enemies.enemies.length} | Eliminados: ${waves.kills} | Pontos: ${waves.score} | Onda: ${waves.currentWave} | Spawn: ${enemies.spawn.remaining.toFixed(2)} s`);
+    const ctx = renderer.context;
+    ctx.save(); ctx.strokeStyle = "#ff3355"; ctx.lineWidth = 2;
+    for (const enemy of enemies.enemies) {
+      const box = enemy.hitbox;
+      ctx.strokeRect(box.x, box.y, box.width, box.height);
+      renderer.drawText(`#${enemy.id} HP ${enemy.hp}/${enemy.maxHP} | ${enemy.speed} px/s | quadro ${enemy.animator.frameIndex} | onda ${enemy.wave}`,
+        enemy.x, enemy.y - 20, { color: "#a00020", font: "13px monospace" });
+    }
+    ctx.restore();
+  }
+  renderer.fillRect(12, 54, 1400, lines.length * 24 + 24, "rgba(255, 255, 255, 0.9)");
+  lines.forEach((line, index) => renderer.drawText(line, 24, 66 + index * 24));
 }

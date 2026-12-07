@@ -1,5 +1,6 @@
 /** Etapa 05: distâncias em pixels lógicos, tempos em segundos, quadros base zero. */
 export const combatConfig = Object.freeze({
+  bulletDamage: 50, // HP removidos por impacto; projétil consumido uma única vez.
   bullet: Object.freeze({
     speed: 3600, // Velocidade horizontal, em px/s; independente da estrada.
     length: 12, // Comprimento total, em px lógicos.

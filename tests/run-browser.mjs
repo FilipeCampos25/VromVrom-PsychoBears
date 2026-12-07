@@ -15,7 +15,7 @@ const server = createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, "http://local").pathname);
     if (path.startsWith(`${prefix}/`)) path = path.slice(prefix.length);
-    if (breakRoad && path.endsWith("/road.png")) { res.writeHead(404).end(); return; }
+    if (breakRoad && path.endsWith("/road/1.png")) { res.writeHead(404).end(); return; }
     if (path.endsWith("/")) path += "index.html";
     const file = resolve(root, `.${path}`);
     if (!file.startsWith(root + sep)) throw new Error("Outside root");
@@ -85,15 +85,21 @@ try {
     assert.equal(result.status, "pass", result.text);
     const gallery = await evaluate("document.querySelector('#direction-gallery').toDataURL().split(',')[1]");
     await writeFile(join(root, ".tmp", "directions.png"), Buffer.from(gallery, "base64"));
+    const roadGallery = await evaluate("document.querySelector('#road-gallery').toDataURL().split(',')[1]");
+    await writeFile(join(root, ".tmp", "road-variants.png"), Buffer.from(roadGallery, "base64"));
+    if (await evaluate("Boolean(document.querySelector('#enemy-gallery'))")) {
+      const enemies = await evaluate("document.querySelector('#enemy-gallery').toDataURL().split(',')[1]");
+      await writeFile(join(root, ".tmp", "enemies.png"), Buffer.from(enemies, "base64"));
+    }
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 21);
-    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 21 image requests.`);
+    assert.equal(imageRequests.length, 29);
+    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 29 image requests.`);
   }
   for (const base of ["", prefix]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${origin}${base}/` });
-    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 21");
+    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 29");
     await delay(500);
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
@@ -119,13 +125,13 @@ try {
     await writeFile(join(root, ".tmp", base ? "shooting-prefix.png" : "shooting.png"), Buffer.from(shooting.data, "base64"));
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space" });
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 21, "No image requests during animation or resize");
+    assert.equal(imageRequests.length, 29, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
   }
   breakRoad = true;
   await send("Page.navigate", { url: `${origin}/` });
   await waitFor("Boolean(document.querySelector('[role=alert]'))");
-  assert.match(await evaluate("document.querySelector('[role=alert]').textContent"), /road.*road\.png/);
+  assert.match(await evaluate("document.querySelector('[role=alert]').textContent"), /road.*road\/1\.png/);
   console.log("Missing road: visible error identifies resource (expected HTTP/console error).");
   await send("Browser.close").catch(() => {});
 } finally {

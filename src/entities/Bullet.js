@@ -2,13 +2,15 @@
 export class Bullet {
   constructor(x, y, config) {
     this.x = x; this.y = y; this.config = config; this.age = 0;
+    this.previousX = x; this.stepDuration = 0; this.active = true;
   }
   update(deltaTime) {
+    this.previousX = this.x; this.stepDuration = deltaTime;
     this.x += this.config.speed * deltaTime;
     this.age += deltaTime;
   }
   isActive(width, height) {
-    return this.age < this.config.maxLifetime && this.x < width &&
+    return this.active && this.age < this.config.maxLifetime && this.x < width &&
       this.x + this.config.length > 0 && this.y + this.config.thickness / 2 > 0 &&
       this.y - this.config.thickness / 2 < height;
   }
