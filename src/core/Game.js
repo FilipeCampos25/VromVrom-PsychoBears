@@ -9,6 +9,8 @@ import { PlayScene } from "../scenes/PlayScene.js";
 import { environmentConfig } from "../config/environmentConfig.js";
 import { playerConfig } from "../config/playerConfig.js";
 import { enemyConfig } from "../config/enemyConfig.js";
+import { rampageAssets } from "../config/rampageConfig.js";
+import { HUD } from "../ui/HUD.js";
 import { renderDebug } from "../utils/debug.js";
 
 /** Owns core services and their lifecycle; scenes supply update/render behavior. */
@@ -52,14 +54,21 @@ export class Game {
       this.renderer.initialize(this.config.canvas);
       this.input.attach();
       document.addEventListener("visibilitychange", this.onVisibilityChange);
-      const boot = new BootScene(this.assets, [...this.environmentConfig.assets, ...playerConfig.assets, ...enemyConfig.assets]);
+      const boot = new BootScene(this.assets, [
+        ...this.environmentConfig.assets, ...playerConfig.assets, ...enemyConfig.assets,
+        rampageAssets.frame, ...rampageAssets.portraits,
+      ]);
       this.boot = boot;
       this.scenes.register("boot", boot);
-      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas));
       this.scenes.change("boot");
       this.render();
       await boot.load();
       if (this.destroyed) throw new Error("Game destroyed during initialization.");
+      this.hud = new HUD(this.renderer.canvas, this.assets);
+      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas, this.hud, {
+        waveDebug: this.config.waveDebug,
+        onWavesComplete: (detail) => this.renderer.canvas.dispatchEvent(new CustomEvent("wavescomplete", { detail })),
+      }));
       this.scenes.change("play");
       this.initialized = true;
       this.render();
@@ -100,6 +109,7 @@ export class Game {
     this.input.destroy();
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.scenes.clear();
+    this.hud?.destroy();
     this.initialized = false;
   }
 }

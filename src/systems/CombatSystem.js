@@ -1,13 +1,14 @@
 import { Bullet } from "../entities/Bullet.js";
 import { combatConfig } from "../config/combatConfig.js";
 
-/** Firing cadence only; character animation uses an independent clock. */
+/** Owns firing and impacts; character animation uses an independent clock. */
 export class CombatSystem {
-  constructor(player, config = combatConfig) {
+  constructor(player, config = combatConfig, rampage = null) {
     if (!(config.shooting.interval > 0) || !(config.animation.alternateFrameDuration > 0)) {
       throw new Error("Combat intervals must be positive seconds.");
     }
     this.player = player; this.config = config; this.bullets = [];
+    this.rampage = rampage;
     this.elapsed = Infinity; this.untilNext = 0; this.held = false;
     player.jesterState = config.animation.idleFrame; player.shootingState = "idle";
   }
@@ -18,7 +19,8 @@ export class CombatSystem {
   }
   spawn(age = 0) {
     const { x, y } = this.getSpawnPoint();
-    const bullet = new Bullet(x, y, this.config.bullet);
+    const damage = this.config.bulletDamage + (this.rampage?.level.bonusDamage ?? 0);
+    const bullet = new Bullet(x, y, this.config.bullet, damage);
     bullet.update(age);
     this.bullets.push(bullet);
   }
@@ -76,7 +78,9 @@ export class CombatSystem {
       }
       if (first) {
         bullet.active = false;
-        if (first.takeDamage(this.config.bulletDamage)) waves.recordKill(first.config.scoreReward);
+        if (first.takeDamage(bullet.damage ?? this.config.bulletDamage)) {
+          waves?.recordKill(first);
+        }
       }
     }
   }

@@ -1,8 +1,10 @@
 ﻿# VromVrom-PsychoBears
 
-Jogo 2D em JavaScript Vanilla, ES Modules, HTML5 Canvas 2D e CSS. A etapa 06 adiciona inimigos, impactos cont?nuos, pontua??o e tr?s ondas. [Entrega, configura??es e testes](docs/enemy-validation.md). A etapa 05.1 integra perspectivas neutral/up/down; a etapa 05 adiciona disparos fictícios com Espaço, projéteis procedurais e animação da personagem, preservando jogador, cenário infinito, parallax e neve.
+Jogue online em [**https://filipecampos25.github.io/VromVrom-PsychoBears/**](https://filipecampos25.github.io/VromVrom-PsychoBears/).
 
-## Executar
+Jogo 2D em JavaScript Vanilla, ES Modules, HTML5 Canvas 2D e CSS, com três tiers de Bears, dez waves e pontuação integrada à Rampage. Os disparos usam Espaço, projéteis procedurais e animação da personagem.
+
+## Executar localmente
 
 Na raiz, use um servidor HTTP estático disponível:
 
@@ -10,7 +12,7 @@ Na raiz, use um servidor HTTP estático disponível:
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Abra http://127.0.0.1:8000/. ES Modules exigem HTTP; não abra via file://. Sem dependências externas, build, backend ou CDN. Caminhos relativos compatíveis com GitHub Pages em /VromVrom-PsychoBears/. Nenhuma publicação foi realizada.
+Abra http://127.0.0.1:8000/. ES Modules exigem HTTP; não abra via file://. Sem dependências externas, build, backend ou CDN. Caminhos relativos compatíveis com GitHub Pages em /VromVrom-PsychoBears/.
 
 ## Controles e configuração
 
@@ -52,11 +54,13 @@ Em assets/sprites/environment/: buildings.png 1920 × 1080, snow.png 1672 × 941
 Node.js 22.7+:
 
 ```sh
-node --test tests/core.test.mjs tests/environment.test.mjs tests/player.test.mjs tests/combat.test.mjs tests/enemy.test.mjs
+node --test tests/*.test.mjs
 node tests/run-browser.mjs
 ```
 
 O runner usa HTTP/DevTools nativos e Chrome headless, sem bibliotecas adicionais. CHROME_PATH permite selecionar outro Chromium; capturas em .tmp/, ignorado pelo Git. Também é possível abrir /tests/browser.html com a aba visível.
+
+Validação dos tiers e waves com 66 testes Node e 220 verificações por resolução no Chrome headless (1280 × 800, 390 × 844 e 900 × 320). A cobertura inclui chegadas em rajadas, velocidade da pista, Rampage, reinício, isolamento do filtro no Canvas e o evento de conclusão. O bootstrap passou na raiz e sob prefixo.
 
 Validação 05.3: 44 testes Node; 172 verificações por janela no Chrome. Cobertura de seleção ponderada, antirrepetição, configuração inválida, modo desativado, múltiplas travessias no mesmo update, congelamento, equivalência em 30/60/144 FPS, larguras distintas, resize e preservação das texturas durante o wrap. A galeria `.tmp/road-variants.png` reúne as seis transições possíveis para inspeção visual. O navegador verifica 23 imagens na carga, sem requisições adicionais durante as transições, caminhos na raiz e sob prefixo, e mensagem de erro para asset ausente.
 
@@ -75,10 +79,45 @@ Detalhes, arquivos alterados, parâmetros e limitações: [entrega do jogador](d
 - src/scenes/: BootScene e PlayScene; demais cenas continuam reservadas.
 - assets/, css/, data/, tests/ e docs/: recursos, apresentação, dados reservados, testes e documentação.
 
-Tamanhos, velocidades e hitbox são provisórios. Outros navegadores, dispositivos físicos e controles de toque não foram validados. Colisões, dano, sobrevivência, interfaces e demais etapas permanecem fora do escopo.
+Tamanhos, velocidades e hitbox são parâmetros de balanceamento. A validação de navegador cobriu Chrome headless.
 
-## Inimigos ? etapa 06
+## Bears e Rampage
 
-Seis sprites originais em `assets/sprites/enemies/wave{1,2,3}/{1,2}.png`, pr?-carregados. Inimigos aparecem a cada 1?2,5 s ? direita, com Y cont?nuo na estrada; movem-se a 900 px/s, animam a 4 FPS e t?m 250 HP. Cinco impactos de 50 HP eliminam e concedem 100 pontos. Onda 2 aos 2500 pontos; onda 3 aos 5000, sem limite de dura??o. Fugas n?o pontuam.
+Edite `enemyTiers` em `src/config/enemyConfig.js` para ajustar os atributos base. A velocidade de referência é `enemyConfig.movementSpeed` (900 px/s).
 
-`src/config/enemyConfig.js` centraliza atributos, geometria, surgimento, sprites e ondas; `combatConfig.bulletDamage` define dano. `PlayScene.restart()` reinicia a partida e limpa a entrada, sem introduzir menus ou atalhos. Debug mostra HP/hitbox e estado dos inimigos; pontua??o e onda permanecem vis?veis sem debug. Valida??o atual: 53 testes Node e 188 verifica??es por janela no Chrome, 29 imagens carregadas.
+| Tier | HP | Velocidade relativa | Pontos base | Rampage |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 250 | 1,00× | 100 | 25 |
+| 2 | 350 | 1,15× | 200 | 35 |
+| 3 | 500 | 1,30× | 300 | 50 |
+
+Cada Tier reutiliza um dos pares de sprites existentes. `visual.frames` lista os quadros e alimenta o manifesto de pré-carregamento. `visual.filter` aceita expressões de filtro CSS como `grayscale(1)` e tem valor inicial `none`. O Canvas aplica o filtro somente durante o desenho do Bear. O suporte à propriedade `CanvasRenderingContext2D.filter` depende do navegador.
+
+Uma eliminação aplica o multiplicador de Rampage vigente à pontuação base e, em seguida, adiciona à barra a recompensa fixa do tier. A barra enche aos 550 pontos e os multiplicadores sobem aos 110, 220, 330 e 440. Colisões mantêm a barra intacta. O decaimento por tempo fica desativado em `src/config/rampageConfig.js`.
+
+Os retratos de `Rampagem_face` seguem a porcentagem da barra. O retrato 1 aparece abaixo de 40%, o 2 começa em 40%, o 3 começa em 70% e o 4 aparece somente em 100%.
+
+## Waves
+
+`src/config/waveConfig.js` define pesos por tier, eliminações necessárias, intervalo entre tentativas de spawn e multiplicadores de HP e velocidade. O primeiro spawn de cada wave espera o intervalo completo. Em cada tentativa, `enemyConfig.spawnGroupWeights` determina a chance de sair um Bear (75%), dois (20%) ou três (5%). Em uma rajada, o primeiro Bear entra na hora e os demais chegam com intervalos sorteados entre 0,15 e 0,35 s (`spawnGroupDelay`). O tier e a altura de entrada são sorteados para cada Bear. O limite de inimigos ativos vale durante toda a rajada, e as chegadas pendentes são descartadas no fim da wave.
+
+| Wave | Tier 1 | Tier 2 | Tier 3 | Eliminações | Intervalo |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 01 | 100% | 0% | 0% | 10 | 2,50 s |
+| 02 | 75% | 25% | 0% | 12 | 2,30 s |
+| 03 | 50% | 50% | 0% | 14 | 2,10 s |
+| 04 | 40% | 40% | 20% | 16 | 1,90 s |
+| 05 | 30% | 50% | 20% | 18 | 1,70 s |
+| 06 | 15% | 50% | 35% | 20 | 1,50 s |
+| 07 | 15% | 35% | 50% | 22 | 1,30 s |
+| 08 | 15% | 15% | 70% | 24 | 1,15 s |
+| 09 | 10% | 10% | 80% | 26 | 1,00 s |
+| 10 | 0% | 0% | 100% | 30 | 0,90 s |
+
+As waves 03, 06 e 09 elevam a velocidade da pista e dos Bears em 3%, 6% e 9%, respectivamente, em relação ao ritmo inicial. Os degraus são configuráveis em `waveConfig.speedProgression`. As waves 09 e 10 também aplicam 1,20× ao HP base e 1,15× à velocidade do tier de cada novo Bear. Com os dois ajustes de velocidade combinados, o Tier 3 da wave 10 tem 600 HP e cerca de 1,63× a velocidade base do Tier 1.
+
+Ao atingir a meta de eliminações, os spawns cessam. As eliminações dos remanescentes ainda rendem pontuação e Rampage e pertencem à wave em que nasceram. Fugas rendem zero. Quando a área fica livre, a cena mostra o próximo aviso por `transitionDuration` (2 s). Caso o decaimento por tempo seja reativado, seu relógio fica suspenso durante o aviso. A contagem de eliminações zera quando a próxima wave começa. `PlayScene.restart()` restaura a partida para o aviso `WAVE 01`.
+
+Após o aviso `BOSS FIGHT`, o Canvas emite uma vez por partida o evento `wavescomplete`. O objeto `event.detail` contém `wave`, `kills` (eliminações da última wave), `score` e `rampagePoints`. A classe `Boss` ainda é um esqueleto. A cena continua ativa, com os spawns encerrados, até que o evento seja conectado à luta.
+
+`gameConfig.waveDebug` habilita mensagens `[waves]` no nível Debug do console. Os eventos registram início e conclusão de waves, avisos, parâmetros de dificuldade, spawns, recompensas e mudanças de multiplicador. A opção é independente de `gameConfig.debug`, que controla o painel visual.

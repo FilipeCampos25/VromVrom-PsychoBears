@@ -75,6 +75,7 @@ try {
   };
   await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   await mkdir(join(root, ".tmp"), { recursive: true });
   for (const [width, height] of [[1280, 800], [390, 844], [900, 320]]) {
     failures = []; imageRequests = [];
@@ -92,14 +93,14 @@ try {
       await writeFile(join(root, ".tmp", "enemies.png"), Buffer.from(enemies, "base64"));
     }
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 29);
-    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 29 image requests.`);
+    assert.equal(imageRequests.length, 34);
+    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 34 image requests.`);
   }
   for (const base of ["", prefix]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${origin}${base}/` });
-    await waitFor("document.querySelector('canvas')?.width === 1920 && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 29");
+    await waitFor("document.querySelector('.rampage-hud:not([hidden])') && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 34");
     await delay(500);
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
@@ -111,6 +112,15 @@ try {
       assert.ok(Math.abs(geometry.ratio - 16 / 9) < 0.01);
       assert.ok(geometry.x >= 0 && geometry.y >= 0 && geometry.right <= width && geometry.bottom <= height);
       assert.ok(Math.abs(geometry.centerX - width / 2) < 1 && Math.abs(geometry.centerY - height / 2) < 1);
+      assert.ok(await evaluate(`(() => {
+        const frame = document.querySelector('.rampage-frame').getBoundingClientRect();
+        const portrait = document.querySelector('.rampage-portrait').getBoundingClientRect();
+        const track = document.querySelector('.rampage-track').getBoundingClientRect();
+        return frame.x === ${geometry.x} && frame.y === ${geometry.y} &&
+          Math.abs(frame.width / frame.height - 3) < .01 &&
+          Math.abs(portrait.width / frame.width - .156) < .001 &&
+          Math.abs(track.width / frame.width - .382) < .001;
+      })()`), "Live resize keeps the HUD attached to its canvas and overlays proportional");
     }
     const capture = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(root, ".tmp", base ? "environment-prefix.png" : "environment.png"), Buffer.from(capture.data, "base64"));
@@ -125,7 +135,7 @@ try {
     await writeFile(join(root, ".tmp", base ? "shooting-prefix.png" : "shooting.png"), Buffer.from(shooting.data, "base64"));
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space" });
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 29, "No image requests during animation or resize");
+    assert.equal(imageRequests.length, 34, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
   }
   breakRoad = true;

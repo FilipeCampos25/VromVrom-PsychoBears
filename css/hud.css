@@ -1,1 +1,122 @@
-/* Reserved for future hud presentation. */
+.game-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.rampage-hud {
+  /* Overlay coordinates are relative to the 2172 × 724 source frame. */
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 30%;
+  aspect-ratio: 2172 / 724;
+  container-type: inline-size;
+  pointer-events: none;
+  image-rendering: pixelated;
+  --rampage-color: #ded5c9;
+}
+
+.rampage-hud[data-level="2"] { --rampage-color: #ffda43; }
+.rampage-hud[data-level="3"] { --rampage-color: #ff8b20; }
+.rampage-hud[data-level="4"] { --rampage-color: #e42d28; }
+.rampage-hud[data-level="5"] { --rampage-color: #ff342a; }
+
+.rampage-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rampage-portrait {
+  position: absolute;
+  left: 6.7%;
+  top: 32.2%;
+  width: 15.6%;
+  aspect-ratio: 1;
+  clip-path: polygon(15% 0, 85% 0, 100% 15%, 100% 82%, 81% 100%, 15% 100%, 0 85%, 0 15%);
+}
+
+.rampage-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rampage-track {
+  position: absolute;
+  left: 23.6%;
+  top: 58.2%;
+  width: 38.2%;
+  height: 15.8%;
+  background: #17101587;
+  clip-path: polygon(4% 0, 100% 0, 100% 32%, 91% 100%, 0 100%, 0 31%);
+}
+
+.rampage-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--rampage-color);
+  transform: scaleX(var(--rampage-fill, 0));
+  transform-origin: left center;
+}
+
+.rampage-score,
+.rampage-multiplier {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #ffe6c3;
+  font: 700 4.8cqw / 1 monospace;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0.18cqw #542820;
+}
+
+.rampage-score {
+  left: 64.6%;
+  top: 57.2%;
+  width: 18.5%;
+  height: 17%;
+  font-size: 3.4cqw;
+}
+
+.rampage-multiplier {
+  left: 89.6%;
+  top: 55%;
+  width: 5.6%;
+  height: 18.5%;
+}
+
+.rampage-hud[data-level="5"] .rampage-fill {
+  background: linear-gradient(#ff6b4d, var(--rampage-color) 42%, #c61d26);
+  box-shadow: inset 0 0 0.85cqw #ff9c6a8c;
+  animation: rampage-pulse 1.25s ease-in-out infinite;
+}
+
+.rampage-hud[data-level="5"] .rampage-portrait { filter: brightness(1.12) saturate(1.2); }
+.rampage-hud[data-paused] .rampage-fill { animation-play-state: paused; }
+
+@keyframes rampage-pulse {
+  0%, 100% { filter: brightness(1); translate: 0 -0.12cqw; }
+  50% { filter: brightness(1.2); translate: 0 0.12cqw; }
+}
+
+.game-paused {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 0.4em 0.8em;
+  color: #fff;
+  background: #1d141bea;
+  font: 700 1rem monospace;
+  pointer-events: none;
+}
+
+@media (max-width: 650px) {
+  .rampage-hud { width: 46%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rampage-hud[data-level="5"] .rampage-fill { animation: none; }
+}

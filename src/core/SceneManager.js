@@ -34,7 +34,7 @@ export class SceneManager {
     }
   }
 
-  update(deltaTime) { this.current?.update(deltaTime); }
+  update(deltaTime) { if (!this.transitioning) this.current?.update(deltaTime); }
   render(renderer) { this.current?.render(renderer); }
 
   clear() {

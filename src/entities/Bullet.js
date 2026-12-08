@@ -1,7 +1,8 @@
 /** Small virtual trace; position is screen space, unaffected by road scrolling. */
 export class Bullet {
-  constructor(x, y, config) {
+  constructor(x, y, config, damage) {
     this.x = x; this.y = y; this.config = config; this.age = 0;
+    this.damage = damage;
     this.previousX = x; this.stepDuration = 0; this.active = true;
   }
   update(deltaTime) {

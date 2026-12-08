@@ -2,12 +2,16 @@ import { Transform } from "../components/Transform.js";
 import { Hitbox } from "../components/Hitbox.js";
 import { Animator } from "../components/Animator.js";
 import { AnimationSystem } from "../systems/AnimationSystem.js";
+import { enemyTiers } from "../config/enemyConfig.js";
 
-/** Damage target only: never constrains or damages another entity. */
+/** Owns enemy movement and HP. Contact effects are handled by the collision system. */
 export class Enemy {
   constructor(id, x, y, wave, frames, config, phase = 0) {
-    Object.assign(this, { id, wave, config, active: true, maxHP: config.maxHP,
-      hp: config.maxHP, speed: config.movementSpeed, visual: config.visual });
+    const tier = config.tier ?? 1;
+    const maxHP = config.maxHP ?? enemyTiers[tier].maxHP;
+    Object.assign(this, { id, wave, config, tier, active: true, maxHP,
+      hp: maxHP, speed: config.movementSpeed, visual: config.visual,
+      baseScore: config.baseScore ?? config.scoreReward ?? enemyTiers[tier].baseScore });
     this.transform = new Transform({ x, y });
     this.previousX = x;
     this.hitbox = new Hitbox(this.transform, config.hitbox);
@@ -30,6 +34,7 @@ export class Enemy {
     return true;
   }
   render(renderer) {
-    if (this.active) renderer.drawImage(this.animator.currentFrame, this.x, this.y, this.visual.width, this.visual.height);
+    if (this.active) renderer.drawImage(this.animator.currentFrame, this.x, this.y,
+      this.visual.width, this.visual.height, this.config.filter);
   }
 }
