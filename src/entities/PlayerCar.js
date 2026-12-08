@@ -54,14 +54,14 @@ export class PlayerCar {
     return { x: this.x + offset.x + offsetX * this.visual.width,
       y: this.y + offset.y + offsetY * this.visual.height };
   }
-  update(deltaTime, input) {
+  update(deltaTime, input, speedMultiplier = 1) {
     if (!Number.isFinite(deltaTime) || deltaTime < 0) throw new Error("Player deltaTime must be finite seconds >= 0.");
     const dx = Number(input.isDown("moveRight")) - Number(input.isDown("moveLeft"));
     const dy = Number(input.isDown("moveDown")) - Number(input.isDown("moveUp"));
     const length = Math.hypot(dx, dy) || 1;
     const oldX = this.x, oldY = this.y;
-    this.transform.x += dx / length * this.speedX * deltaTime;
-    this.transform.y += dy / length * this.speedY * deltaTime;
+    this.transform.x += dx / length * this.speedX * speedMultiplier * deltaTime;
+    this.transform.y += dy / length * this.speedY * speedMultiplier * deltaTime;
     this.hitbox.constrain(this.bounds);
     this.horizontalDisplacement = this.x - oldX;
     this.updateWheels(deltaTime);

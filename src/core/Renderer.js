@@ -36,11 +36,18 @@ export class Renderer {
     this.context.restore();
   }
 
-  drawText(text, x, y, { color = "#202020", font = "16px monospace" } = {}) {
+  drawText(text, x, y, { color = "#202020", font = "16px monospace", align = "start", outline } = {}) {
     this.context.save();
     this.context.fillStyle = color;
     this.context.font = font;
     this.context.textBaseline = "top";
+    this.context.textAlign = align;
+    if (outline) {
+      this.context.strokeStyle = outline;
+      this.context.lineWidth = 5;
+      this.context.lineJoin = "round";
+      this.context.strokeText(text, x, y);
+    }
     this.context.fillText(text, x, y);
     this.context.restore();
   }
@@ -55,8 +62,19 @@ export class Renderer {
     this.fillRect(left + tail + center, top, width - tail - center, height, colors.tip);
   }
 
-  drawImage(image, x, y, width = image.naturalWidth, height = image.naturalHeight) {
+  drawImage(image, x, y, width = image.naturalWidth, height = image.naturalHeight, filter = "none") {
     // Canvas source-over compositing preserves PNG/WebP alpha automatically.
-    this.context.drawImage(image, x, y, width, height);
+    const ctx = this.context;
+    if (filter === "none") {
+      ctx.drawImage(image, x, y, width, height);
+      return;
+    }
+    ctx.save();
+    try {
+      ctx.filter = filter;
+      ctx.drawImage(image, x, y, width, height);
+    } finally {
+      ctx.restore();
+    }
   }
 }

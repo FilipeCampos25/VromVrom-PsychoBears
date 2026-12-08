@@ -1,24 +1,24 @@
-const frames = Object.freeze([1, 2, 3].map((wave) => Object.freeze([1, 2].map((frame) =>
-  Object.freeze({ id: `enemy-${wave}-${frame}`, src: `./assets/sprites/enemies/wave${wave}/${frame}.png` })))));
+const frames = [1, 2, 3].map((tier) => Object.freeze([1, 2].map((frame) =>
+  Object.freeze({ id: `enemy-${tier}-${frame}`, src: `./assets/sprites/enemies/wave${tier}/${frame}.png` }))));
 
-/** Etapa 06: pixels lógicos, segundos e HP; atributos iguais nas três ondas. */
-export const enemyConfig = Object.freeze({
-  maxHP: 250, // HP iniciais e máximos.
-  scoreReward: 100, // Pontos por eliminação, nunca por fuga ou impacto.
-  movementSpeed: 900, // px/s para a esquerda; referência: estrada a 750 px/s.
-  visual: Object.freeze({ width: 165, height: 165 }), // px; proporção original.
-  hitbox: Object.freeze({ offsetX: 40, offsetY: 12, width: 90, height: 148 }), // px; somente impactos.
-  spawnMargin: 50, // px além da borda direita do viewport.
-  verticalMargin: 24, // px internos aos limites da estrada (evita a calçada superior).
-  spawnIntervalMin: 1.0, // s; menor intervalo sorteado.
-  spawnIntervalMax: 2.5, // s; maior intervalo sorteado.
-  maxActiveEnemies: 15, // Entidades simultâneas; tentativa cheia é descartada.
-  animationFPS: 4, // Quadros/s; fase inicial aleatória por entidade.
-  frames, // Dois identificadores/caminhos por onda, na ordem 1 -> 2.
-  assets: Object.freeze(frames.flat()), // Manifest pré-carregado pelo AssetManager.
+export const enemyTiers = Object.freeze({
+  1: Object.freeze({ maxHP: 250, speedMultiplier: 1, baseScore: 100, rampagePoints: 25,
+    visual: Object.freeze({ frames: frames[0], filter: "none" }) }),
+  2: Object.freeze({ maxHP: 350, speedMultiplier: 1.15, baseScore: 200, rampagePoints: 35,
+    visual: Object.freeze({ frames: frames[1], filter: "none" }) }),
+  3: Object.freeze({ maxHP: 500, speedMultiplier: 1.30, baseScore: 300, rampagePoints: 50,
+    visual: Object.freeze({ frames: frames[2], filter: "none" }) }),
 });
 
-export const waveConfig = Object.freeze({
-  scorePerWave: 2500, // Pontos por avanço: 2500 e 5000.
-  maxWave: 3, // Última onda, mantida indefinidamente.
+export const enemyConfig = Object.freeze({
+  movementSpeed: 900, // Tier 1, em px/s para a esquerda.
+  visual: Object.freeze({ width: 165, height: 165 }),
+  hitbox: Object.freeze({ offsetX: 40, offsetY: 12, width: 90, height: 148 }),
+  spawnMargin: 50,
+  verticalMargin: 24,
+  maxActiveEnemies: 15,
+  spawnGroupWeights: Object.freeze([75, 20, 5]), // Pesos para 1, 2 ou 3 Bears por tentativa.
+  spawnGroupDelay: Object.freeze({ min: 0.15, max: 0.35 }), // s entre chegadas na mesma rajada.
+  animationFPS: 4,
+  assets: Object.freeze(Object.values(enemyTiers).flatMap(({ visual }) => visual.frames)),
 });

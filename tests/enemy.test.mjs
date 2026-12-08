@@ -19,6 +19,7 @@ const bounds = environmentConfig.roadBounds;
 const viewport = { width: 1920, height: 1080 };
 function setup(random = () => .5, settings = config) {
   const player = new PlayerCar(assets, bounds), waves = new WaveSystem();
+  waves.updateTransition(2, 0);
   const enemies = new EnemySystem(assets, bounds, player, combatConfig, waves, viewport, settings, random);
   return { player, waves, enemies, combat: new CombatSystem(player) };
 }
@@ -56,7 +57,7 @@ test('spawn starts beyond viewport; continuous random Y fits road and reachable 
 });
 test('movement, spawn residuals and two-frame animation agree at 30/60/144 FPS', () => {
   const states = [30, 60, 144].map(fps => {
-    const { enemies } = setup();
+    const { enemies } = setup(() => .99);
     for (let i = 0; i < fps * 3; i++) { enemies.update(1/fps); enemies.cleanup(); }
     return enemies.enemies.map(e => [e.x, e.y, e.animator.frameIndex, e.animator.elapsed]);
   });
@@ -65,6 +66,61 @@ test('movement, spawn residuals and two-frame animation agree at 30/60/144 FPS',
   const e = target(); e.update(.25); assert.equal(e.animator.frameIndex, 1);
   e.update(.25); assert.equal(e.animator.frameIndex, 0); assert.equal(e.y,600); assert.equal(e.x,150);
   const phased = new Enemy(2,0,0,1,[{},{}],config,.75); assert.equal(phased.animator.frameIndex,1);
+});
+test('a scheduled spawn rolls one to three enemies with short staggered arrivals', () => {
+  for (const [roll, count] of [[.749, 1], [.75, 2], [.95, 3]]) {
+    const { enemies, waves } = setup(() => roll);
+    enemies.update(2.49);
+    assert.equal(enemies.enemies.length, 0);
+    enemies.update(.06);
+    assert.equal(enemies.enemies.length, 1);
+    assert.ok(Math.abs(enemies.enemies[0].stepDuration - .05) < 1e-8);
+    enemies.update(.04);
+    assert.equal(enemies.enemies.length, 1);
+    enemies.update(.61);
+    assert.equal(enemies.enemies.length, count);
+    for (const [index, enemy] of enemies.enemies.entries()) {
+      assert.equal(enemy.wave, waves.currentWave);
+      assert.ok(enemy.y >= enemies.spawn.minY && enemy.y <= enemies.spawn.maxY);
+      assert.equal(enemy.y, enemies.enemies[0].y);
+      if (index) {
+        const gap = (enemy.x - enemies.enemies[index - 1].x) / enemy.speed;
+        assert.ok(gap >= .15 && gap <= .35);
+      }
+    }
+  }
+});
+test('a burst rolls each tier independently and respects the active enemy limit', () => {
+  const rolls = [.99, .1, .5, .5, .5, .5, .6, .5, .5, .95, .5, .5];
+  const { enemies, waves } = setup(() => rolls.shift() ?? .99);
+  waves.announce(4);
+  waves.updateTransition(2, 0);
+  enemies.update(1.9);
+  assert.equal(enemies.enemies.length, 1);
+  enemies.update(.5);
+  assert.deepEqual(enemies.enemies.map(({ tier }) => tier), [1, 2, 3]);
+  while (enemies.enemies.length < config.maxActiveEnemies - 1) enemies.create();
+  enemies.update(1.4);
+  assert.equal(enemies.enemies.length, config.maxActiveEnemies);
+  enemies.update(1.9);
+  assert.equal(enemies.enemies.length, config.maxActiveEnemies);
+});
+test('pending arrivals are discarded when a wave reaches its kill limit', () => {
+  const { enemies, waves } = setup(() => .99);
+  enemies.update(2.5);
+  for (let i = 0; i < waves.definition.requiredKills; i++) {
+    const enemy = enemies.enemies[0] ?? enemies.create();
+    enemy.takeDamage(enemy.hp);
+    waves.recordKill(enemy);
+    enemies.cleanup();
+  }
+  enemies.update(.7);
+  assert.equal(enemies.enemies.length, 0);
+  waves.updateTransition(0, 0);
+  waves.updateTransition(2, 0);
+  assert.equal(waves.currentWave, 2);
+  enemies.update(.7);
+  assert.equal(enemies.enemies.length, 0);
 });
 test('five hits at 50 HP kill once, consume each projectile, no points for individual hits', () => {
   const { combat, waves } = setup(); const e = target();
@@ -106,28 +162,37 @@ test('escape removes entity without reward; overlap never changes player or othe
   a.transform.x=-a.visual.width-1; enemies.cleanup();
   assert.equal(enemies.enemies.length,1); assert.equal(waves.score,0); assert.equal(waves.kills,0);
 });
-test('wave thresholds preserve old HP/art; wave 3 persists beyond 7500', () => {
-  const { enemies,waves }=setup(); const first=enemies.create(); first.takeDamage(50);
-  for(let i=0;i<24;i++) waves.recordKill(100); assert.equal(waves.currentWave,1);
-  waves.recordKill(100); assert.equal(waves.currentWave,2);
-  const second=enemies.create(); assert.equal(second.wave,2);
-  for(let i=0;i<25;i++) waves.recordKill(100); assert.equal(waves.currentWave,3);
-  const third=enemies.create(); assert.equal(third.wave,3);
-  for(let i=0;i<30;i++) waves.recordKill(100); assert.equal(waves.currentWave,3);
-  assert.equal(first.wave,1); assert.equal(first.hp,200); assert.equal(second.hp,250);
-  assert.equal(first.animator.frames[0],enemies.frames[0][0]);
-});
 test('restart clears score, wave, kills, bullets, enemies and input; scene render keeps layer order', () => {
   const scene=new PlayScene(assets,environmentConfig,input); scene.enter();
-  scene.waves.recordKill(5000); scene.enemies.create(); scene.combat.spawn();
+  scene.update(2);
+  const killed = scene.enemies.create();
+  killed.takeDamage(killed.maxHP);
+  scene.waves.recordKill(killed);
+  scene.enemies.create(); scene.combat.spawn();
   scene.restart(); assert.equal(scene.waves.score,0); assert.equal(scene.waves.currentWave,1);
   assert.equal(scene.waves.kills,0); assert.equal(scene.enemies.enemies.length,0); assert.equal(scene.combat.bullets.length,0);
+  assert.equal(scene.waves.banner, 'WAVE 01');
+  assert.equal(scene.enemies.spawn.remaining, 2.5);
+  assert.equal(scene.enemies.nextId, 1);
   const calls=[];
   scene.environment.renderBehindEntities=()=>calls.push('back');
   scene.environment.renderInFrontOfEntities=()=>calls.push('snow');
   scene.player.render=()=>calls.push('player');
-  const e=scene.enemies.create(); e.transform.y=500; e.render=()=>calls.push('enemy');
   scene.combat.render=()=>calls.push('bullets');
-  scene.render({fillRect(){},drawText(){calls.push('hud');}});
-  assert.deepEqual(calls,['back','enemy','player','bullets','snow','hud']);
+  const renderer = {
+    fillRect() { assert.fail('Unexpected wave background'); },
+    drawText(label, x, y, { align }) {
+      assert.equal(label, 'WAVE 01');
+      assert.equal(x, viewport.width / 2);
+      assert.equal(align, 'center');
+      calls.push('wave');
+    },
+  };
+  scene.render(renderer);
+  assert.deepEqual(calls, ['back','player','bullets','snow','wave']);
+  calls.length = 0;
+  scene.update(2);
+  const e=scene.enemies.create(); e.transform.y=500; e.render=()=>calls.push('enemy');
+  scene.render(renderer);
+  assert.deepEqual(calls,['back','enemy','player','bullets','snow']);
 });

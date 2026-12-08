@@ -1,7 +1,9 @@
 import { Game } from "../src/core/Game.js";
+import { Renderer } from "../src/core/Renderer.js";
 import { gameConfig } from "../src/config/gameConfig.js";
 import { Bullet } from "../src/entities/Bullet.js";
 import { enemyConfig } from "../src/config/enemyConfig.js";
+import { rampageAssets } from "../src/config/rampageConfig.js";
 import { Environment } from "../src/world/Environment.js";
 
 const results = document.querySelector("#results");
@@ -19,7 +21,7 @@ try {
   check(game.scenes.currentName === "play" && game.boot.status === "ready", "Boot carrega antes de entrar em PlayScene");
   check(canvas.width === 1920 && canvas.height === 1080, "Resolução lógica 1920 x 1080");
   check(game.renderer.context.imageSmoothingEnabled === false, "Suavização configurável");
-  check(game.assets.count === 29, "29 imagens reais pré-carregadas (ambiente e jogador)");
+  check(game.assets.count === 34, "34 imagens reais pré-carregadas, incluindo os cinco assets da Rampage");
   const environment = game.scenes.current.environment;
   check(environment.layers[1].image === environment.layers[3].image, "Neve compartilha a mesma referência");
   const probe = document.createElement("canvas"); probe.width = 1920; probe.height = 1080;
@@ -167,14 +169,15 @@ try {
   const debugLines = [];
   const drawText = game.renderer.drawText.bind(game.renderer);
   game.renderer.drawText = (...args) => { labels++; debugLines.push(args[0]); drawText(...args); };
-  game.render(); check(labels === 26 + scene.enemies.enemies.length, "Debug exibe núcleo, ambiente, jogador, hitbox, limites e disparos");
+  game.render(); check(labels === 25 + scene.enemies.enemies.length + Number(Boolean(scene.waves.banner)),
+    "Debug exibe núcleo, ambiente, jogador, hitbox, limites e disparos");
   check(debugLines.some(line => line.includes("Segmentos (esquerda -> direita):") && line.includes("[road")),
     "Debug identifica variantes, ordem, número e posição dos segmentos");
   check(debugLines.some(line => line.includes("wheels:") && line.includes("FPS")) &&
     debugLines.some(line => ["alvo=", "multiplicador=", "sprite=", "estado=", "delta X="].every(field => line.includes(field))),
     "Debug inclui frequência atual, alvo, multiplicador, sprite, estado e deslocamento efetivo");
   game.config = { ...game.config, debug: false }; labels = 0;
-  game.render(); check(labels === 1, "Debug pode ser desativado");
+  game.render(); check(labels === Number(Boolean(scene.waves.banner)), "Debug pode ser desativado");
   const pixel = game.renderer.context.getImageData(900, 500, 1, 1).data;
   check(pixel[3] === 255 && pixel[0] !== 255, "Ambiente composto no Canvas real");
   const rect = canvas.getBoundingClientRect();
@@ -220,6 +223,14 @@ try {
     eg.fillStyle = "#202020"; eg.font = "15px monospace"; eg.fillText(id, index * 165 + 8, 190);
   });
   document.body.append(enemyGallery);
+  check(scene.waves.banner === "WAVE 01" && !scene.enemies.create(), "WAVE 01 bloqueia geração durante o aviso");
+  debugLines.length = 0;
+  game.render();
+  const bannerOnly = debugLines.length === 1 && debugLines[0] === "WAVE 01";
+  originalUpdate(2);
+  debugLines.length = 0;
+  game.render();
+  check(bannerOnly && debugLines.length === 0, "Aviso de wave temporário sem contador fixo no Canvas");
   const target = scene.enemies.create();
   check(target.x > 1920 && target.y >= 510 && target.y + 165 <= 1056, "Enemy spawns outside viewport inside road");
   for (let i = 0; i < 5; i++) {
@@ -231,13 +242,129 @@ try {
   }
   scene.enemies.cleanup();
   check(scene.waves.score === 100 && scene.waves.kills === 1 && scene.enemies.enemies.length === 0, "One kill awards 100 and removes target");
-  scene.waves.score = 2500; const wave2 = scene.enemies.create();
-  scene.waves.score = 5000; const wave3 = scene.enemies.create();
-  check(wave2.wave === 2 && wave3.wave === 3 && wave2.animator.frames[0] === game.assets.getImage("enemy-2-1"), "New waves use cached matching art");
-  wave2.transform.x = 900; wave3.transform.x = 1200;
-  game.render();
+  check(scene.rampage.points === 25, "A eliminação real alimenta a Rampage como Tier 1");
+  const reachKillLimit = () => {
+    const pending = scene.waves.definition.requiredKills - scene.waves.kills;
+    for (let i = 0; i < pending; i++) {
+      const enemy = scene.enemies.create();
+      enemy.takeDamage(enemy.hp);
+      scene.waves.recordKill(enemy);
+      scene.enemies.cleanup();
+    }
+    originalUpdate(0);
+  };
+  reachKillLimit();
+  check(scene.waves.banner === "WAVE 02" && scene.waves.currentWave === 1, "Próxima wave aparece após a última eliminação");
+  originalUpdate(2);
+  const originalRandom = scene.enemies.random;
+  scene.enemies.random = () => .9;
+  const wave2 = scene.enemies.create();
+  scene.enemies.random = originalRandom;
+  check(wave2.wave === 2 && wave2.tier === 2 && wave2.animator.frames[0] === game.assets.getImage("enemy-2-1"),
+    "Wave 02 pode gerar um Tier 2 com as imagens pré-carregadas");
+  wave2.takeDamage(wave2.hp);
+  scene.waves.recordKill(wave2);
+  scene.enemies.cleanup();
+
+  const filtered = new Renderer(document.createElement("canvas"));
+  filtered.initialize({ width: 2, height: 1 });
+  const swatch = document.createElement("canvas");
+  swatch.width = swatch.height = 1;
+  const swatchContext = swatch.getContext("2d");
+  swatchContext.fillStyle = "#f00";
+  swatchContext.fillRect(0, 0, 1, 1);
+  filtered.drawImage(swatch, 0, 0, 1, 1, "grayscale(1)");
+  filtered.drawImage(swatch, 1, 0, 1, 1);
+  const filteredPixels = filtered.context.getImageData(0, 0, 2, 1).data;
+  check(filteredPixels[0] === filteredPixels[1] && filteredPixels[1] === filteredPixels[2] &&
+    filteredPixels[4] === 255 && filteredPixels[5] === 0,
+    "Filtro do inimigo preserva as cores do desenho seguinte");
+
+  const completions = [];
+  canvas.addEventListener("wavescomplete", ({ detail }) => completions.push(detail));
+  for (let wave = 2; wave <= 10; wave++) {
+    reachKillLimit();
+    if (wave < 10) originalUpdate(2);
+  }
+  check(scene.waves.banner === "BOSS FIGHT" && completions.length === 0, "BOSS FIGHT aparece antes do evento");
+  originalUpdate(2);
+  originalUpdate(3);
+  check(completions.length === 1 && completions[0].wave === 10 && completions[0].score === scene.waves.score,
+    "O Canvas emite um único wavescomplete após a décima wave");
   scene.restart();
   check(scene.waves.score === 0 && scene.waves.currentWave === 1 && scene.enemies.enemies.length === 0 && scene.combat.bullets.length === 0, "Restart resets entire match");
+  const hud = document.querySelector(".rampage-hud");
+  const frame = hud.querySelector(".rampage-frame");
+  check(frame === game.assets.getImage(rampageAssets.frame.id) && getComputedStyle(frame).imageRendering === "pixelated",
+    "HUD usa a moldura pré-carregada e preserva o pixel art");
+  const box = (node) => node.getBoundingClientRect().toJSON();
+  const sameBox = (a, b) => ["x", "y", "width", "height"].every(key => a[key] === b[key]);
+  const frameBox = box(frame);
+  const firstPortraitBox = box(hud.querySelector(".rampage-portrait img:not([hidden])"));
+  const canvasBox = box(canvas);
+  const within = (a, b) => a.x >= b.x && a.y >= b.y && a.right <= b.right && a.bottom <= b.bottom;
+  check(within(frameBox, canvasBox) && Math.abs(frameBox.width / frameBox.height - 3) < 0.01 &&
+    Math.abs(firstPortraitBox.width - firstPortraitBox.height) < 0.05, "Moldura fica sobre o Canvas e o retrato ocupa um quadrado");
+  for (const [selector, left, top] of [
+    [".rampage-portrait", .067, .322], [".rampage-track", .236, .582],
+    [".rampage-score", .646, .572], [".rampage-multiplier", .896, .55],
+  ]) {
+    const overlay = box(hud.querySelector(selector));
+    check(within(overlay, frameBox) && Math.abs((overlay.x - frameBox.x) / frameBox.width - left) < .001 &&
+      Math.abs((overlay.y - frameBox.y) / frameBox.height - top) < .001, `Sobreposição proporcional ${selector}`);
+  }
+  const colors = new Set();
+  for (const [index, level] of scene.rampage.config.levels.entries()) {
+    scene.rampage.points = level.minPoints;
+    game.render();
+    check(hud.querySelector(".rampage-multiplier").textContent === String(index + 1), `HUD exibe multiplicador ${index + 1}`);
+    colors.add(getComputedStyle(hud).getPropertyValue("--rampage-color"));
+  }
+  for (const [points, portraitIndex] of [[219, 1], [220, 2], [384, 2], [385, 3], [549.99, 3], [550, 4]]) {
+    scene.rampage.points = points;
+    game.render();
+    const portrait = hud.querySelector(".rampage-portrait img:not([hidden])");
+    check(portrait === game.assets.getImage(rampageAssets.portraits[portraitIndex - 1].id) &&
+      sameBox(box(portrait), firstPortraitBox) && sameBox(box(frame), frameBox),
+      `HUD exibe retrato ${portraitIndex} aos ${points} pontos`);
+  }
+  scene.waves.score = 12345;
+  game.render();
+  const fill = hud.querySelector(".rampage-fill");
+  check(colors.size === 5, "Cada nível define sua cor de preenchimento");
+  check(hud.querySelector(".rampage-score").textContent === "12345", "HUD exibe a pontuação total");
+  check(fill.style.getPropertyValue("--rampage-fill") === "1", "A barra fica cheia aos 550 pontos");
+  check(getComputedStyle(fill).animationName === "rampage-pulse", "O nível máximo ativa a animação");
+  const observer = new MutationObserver(() => {});
+  observer.observe(hud, { subtree: true, attributes: true, childList: true, characterData: true });
+  game.render();
+  check(observer.takeRecords().length === 0, "Renderizar o mesmo estado não escreve no DOM");
+  observer.disconnect();
+
+  scene.update = originalUpdate;
+  originalUpdate(2);
+  game.start();
+  const togglePause = () => {
+    for (const type of ["keydown", "keyup"]) {
+      document.body.dispatchEvent(new KeyboardEvent(type, { code: "Escape", bubbles: true }));
+    }
+    game.update(0);
+    game.render();
+  };
+  togglePause();
+  const pausedRoad = scene.environment.road.layer.offsetX;
+  game.update(1);
+  check(scene.rampage.points === 550 && scene.environment.road.layer.offsetX === pausedRoad &&
+    !document.querySelector(".game-paused").hidden &&
+    getComputedStyle(fill).animationPlayState === "paused", "Escape pausa a pista e o efeito visual");
+  togglePause();
+  game.update(.1);
+  check(scene.rampage.points === 550 && scene.environment.road.layer.offsetX !== pausedRoad &&
+    document.querySelector(".game-paused").hidden, "Escape retoma a partida com a Rampage intacta");
+  game.stop();
+  scene.restart();
+  check(scene.rampage.points === 0 && hud.dataset.level === "1" && fill.style.getPropertyValue("--rampage-fill") === "0",
+    "Reiniciar também limpa imediatamente o HUD da Rampage");
   check(performance.getEntriesByType("resource").filter(r => r.initiatorType === "img").length === requestsBefore, "Enemy animation and waves issue no new image requests");
   game.destroy(); game.destroy();
   check(!game.input.attached && game.scenes.current === null, "Destruição remove listeners e cena");

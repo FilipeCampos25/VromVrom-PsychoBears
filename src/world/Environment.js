@@ -22,10 +22,13 @@ export class Environment {
   }
   setSnowEnabled(enabled) { this.snowEnabled = Boolean(enabled); }
 
-  update(deltaTime) {
+  update(deltaTime, roadPaceMultiplier = 1) {
     if (!Number.isFinite(deltaTime) || deltaTime < 0) throw new Error("Environment deltaTime must be finite seconds >= 0.");
-    for (const layer of this.layers) this.scroller.update(layer, deltaTime, this.speedMultiplier);
-    this.road.update(deltaTime, this.speedMultiplier);
+    const roadSpeed = this.speedMultiplier * roadPaceMultiplier;
+    for (const layer of this.layers) {
+      this.scroller.update(layer, deltaTime, layer === this.road.layer ? roadSpeed : this.speedMultiplier);
+    }
+    this.road.update(deltaTime, roadSpeed);
   }
 
   renderRange(renderer, minimum, maximum) {

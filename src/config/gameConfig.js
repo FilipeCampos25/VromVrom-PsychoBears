@@ -5,4 +5,5 @@ export const gameConfig = Object.freeze({
   road: Object.freeze({ laneCount: 3 }),
   player: Object.freeze({ initialLives: 3, initialFuel: 100 }),
   debug: false,
+  waveDebug: false,
 });
