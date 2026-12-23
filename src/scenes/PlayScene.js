@@ -10,10 +10,11 @@ import { CollisionSystem } from "../systems/CollisionSystem.js";
 /** Coordinates the systems and presentation of a single match. */
 export class PlayScene {
   constructor(assets, config, input, viewport = gameConfig.canvas, hud = null,
-      { survival = gameConfig.player, gameOver = null, waveDebug = false, onWavesComplete, onPlayerDeath } = {}) {
+      { survival = gameConfig.player, gameOver = null, audio, waveDebug = false, onWavesComplete, onPlayerDeath } = {}) {
     this.assets = assets; this.config = config; this.input = input;
     this.viewport = viewport; this.hud = hud;
     this.survival = survival;
+    this.audio = audio;
     this.gameOver = gameOver;
     this.log = waveDebug ? (event, details) => console.debug(`[waves] ${event}`, details) : undefined;
     this.onWavesComplete = onWavesComplete;
@@ -23,6 +24,8 @@ export class PlayScene {
   get capturesInput() { return !this.result; }
 
   enter() {
+    this.audio?.setTrack("road");
+    this.audio?.play("start");
     this.paused = false;
     this.result = null;
     this.lives = Math.min(this.survival.initialLives, this.survival.maxLives);
@@ -31,6 +34,7 @@ export class PlayScene {
     this.player = new PlayerCar(this.assets, this.environment.road.getPlayableBounds());
     this.rampage = new RampageSystem(undefined, this.log);
     this.combat = new CombatSystem(this.player, undefined, this.rampage);
+    this.combat.onShot = () => this.audio?.play("shot");
     const player = this.player;
     this.collisions = new CollisionSystem(() => {
       if (this.player === player) this.takeDamage();
@@ -43,6 +47,7 @@ export class PlayScene {
   }
   restart() { this.input.clear(); this.enter(); }
   exit() {
+    this.audio?.setTrack("menu");
     this.gameOver?.hide();
     this.hud?.hide();
     this.environment = null; this.player = null; this.combat = null; this.collisions = null;
@@ -52,6 +57,7 @@ export class PlayScene {
   takeDamage() {
     if (!this.player || this.paused || this.lives <= 0 || this.invulnerabilityRemaining > 0) return;
     this.lives--;
+    this.audio?.play("damage");
     this.rampage.applyDamagePenalty();
     this.hud?.updateLives(this.lives);
     this.hud?.update(this.rampage, this.waves.score, false, this.lives === 0);
@@ -69,6 +75,8 @@ export class PlayScene {
       totalKills: this.waves.totalKills,
       highestMultiplier: this.rampage.highestMultiplier,
     });
+    this.audio?.setTrack(null);
+    this.audio?.play("defeat");
     this.combat.stop();
     this.waves.stop();
     this.rampage.stop();
@@ -98,12 +106,19 @@ export class PlayScene {
     if (this.waves.phase !== "transition") this.rampage.update(deltaTime);
     this.environment.update(deltaTime, this.waves.paceMultiplier);
     this.player.update(deltaTime, this.input, this.rampage.level.speedMultiplier);
+    const level = this.rampage.level;
+    const kills = this.waves.totalKills;
     this.enemies.update(deltaTime);
     this.combat.update(deltaTime, this.input, this.viewport.width, this.viewport.height, this.enemies.enemies, this.waves);
+    if (this.waves.totalKills > kills) {
+      this.audio?.play(this.rampage.level !== level ? "level" : "kill");
+    }
     this.collisions.update(this.player.hitbox, this.enemies.enemies);
     if (this.result) return;
     this.enemies.cleanup();
+    const previousBanner = this.waves.banner;
     const result = this.waves.updateTransition(deltaTime, this.enemies.enemies.length);
+    if (!previousBanner && this.waves.banner) this.audio?.play("wave");
     if (result) this.onWavesComplete?.(result);
   }
 

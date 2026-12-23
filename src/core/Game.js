@@ -8,6 +8,8 @@ import { BootScene } from "../scenes/BootScene.js";
 import { PauseScene } from "../scenes/PauseScene.js";
 import { PlayScene } from "../scenes/PlayScene.js";
 import { GameOverScene } from "../scenes/GameOverScene.js";
+import { AudioManager } from "./AudioManager.js";
+import { SoundControls } from "../ui/SoundControls.js";
 import { StorageManager } from "./StorageManager.js";
 import { MenuScene, titleAsset } from "../scenes/MenuScene.js";
 import { environmentConfig } from "../config/environmentConfig.js";
@@ -28,6 +30,7 @@ export class Game {
     this.renderer = new Renderer(canvas);
     this.input = new InputManager({ surface: canvas });
     this.storage = new StorageManager();
+    this.audio = new AudioManager(this.storage);
     this.assets = new AssetManager();
     this.scenes = new SceneManager((scene) => {
       this.input.clear();
@@ -46,6 +49,7 @@ export class Game {
       if (this.scenes.currentName === "play") this.scenes.current.setPaused(true);
     };
     this.onVisibilityChange = () => {
+      this.audio.silence(document.hidden);
       if (document.hidden) this.onBlur();
       this.input.clear();
       this.loop.resetTiming();
@@ -89,7 +93,7 @@ export class Game {
       const gameOver = new GameOverScene(this.hud.stage, actions);
       const play = new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas, this.hud, {
         survival: { ...gameConfig.player, ...this.config.player },
-        gameOver,
+        gameOver, audio: this.audio,
         waveDebug: this.config.waveDebug,
         onWavesComplete: (detail) => canvas.dispatchEvent(new CustomEvent("wavescomplete", { detail })),
         onPlayerDeath: (detail) => {
@@ -103,6 +107,7 @@ export class Game {
         this.scenes.change("play");
         canvas.focus({ preventScroll: true });
       }));
+      this.soundControls = new SoundControls(this.hud.stage, this.audio);
       this.scenes.change("menu");
       this.initialized = true;
       this.render();
@@ -114,11 +119,13 @@ export class Game {
 
   start() {
     if (!this.initialized || this.destroyed) throw new Error("Initialize the game before starting it.");
+    this.audio.silence(document.hidden);
     this.loop.start();
     this.input.setEnabled(Boolean(this.scenes.current?.capturesInput));
   }
 
   stop() {
+    this.audio.silence(true);
     this.loop.stop();
     this.input.setEnabled(false);
   }
@@ -126,7 +133,10 @@ export class Game {
   resume() { this.start(); }
 
   update(deltaTime) {
-    try { this.scenes.update(deltaTime); }
+    try {
+      this.scenes.update(deltaTime);
+      if (!this.scenes.current?.paused && !document.hidden) this.audio.update();
+    }
     finally { this.input.endFrame(); }
   }
 
@@ -144,6 +154,8 @@ export class Game {
     window.removeEventListener("blur", this.onBlur);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.scenes.clear();
+    this.soundControls?.destroy();
+    this.audio.destroy();
     this.hud?.destroy();
     this.initialized = false;
   }

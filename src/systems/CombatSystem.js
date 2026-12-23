@@ -25,6 +25,7 @@ export class CombatSystem {
     const bullet = new Bullet(x, y, this.config.bullet, damage);
     bullet.update(age);
     this.bullets.push(bullet);
+    this.onShot?.();
   }
   update(deltaTime, input, width, height, enemies = [], waves = null) {
     if (this.stopped) return;
