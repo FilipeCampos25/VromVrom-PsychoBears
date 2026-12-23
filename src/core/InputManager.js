@@ -47,6 +47,8 @@ export class InputManager {
     this.target.addEventListener("focusin", this.onFocus);
     this.surface?.addEventListener("pointerdown", this.onPointerDown);
     this.surface?.addEventListener("pointermove", this.onPointerMove);
+    this.surface?.addEventListener("pointerup", this.onPointerUp);
+    this.surface?.addEventListener("pointercancel", this.onPointerUp);
     this.surface?.addEventListener("lostpointercapture", this.onPointerUp);
     this.attached = true;
   }
@@ -74,7 +76,8 @@ export class InputManager {
 
   isDown(action) {
     if (action === "shoot" && this.pointer) return true;
-    return this.bindings[action]?.some((code) => this.down.has(code)) ?? false; }
+    return this.bindings[action]?.some((code) => this.down.has(code)) ?? false;
+  }
   wasPressed(action) { return this.pressed.has(action); }
   wasReleased(action) { return this.released.has(action); }
   getPressedActions() { return Object.keys(this.bindings).filter((action) => this.isDown(action)); }
@@ -89,6 +92,8 @@ export class InputManager {
     this.target.removeEventListener("focusin", this.onFocus);
     this.surface?.removeEventListener("pointerdown", this.onPointerDown);
     this.surface?.removeEventListener("pointermove", this.onPointerMove);
+    this.surface?.removeEventListener("pointerup", this.onPointerUp);
+    this.surface?.removeEventListener("pointercancel", this.onPointerUp);
     this.surface?.removeEventListener("lostpointercapture", this.onPointerUp);
     this.attached = false;
     this.setEnabled(false);

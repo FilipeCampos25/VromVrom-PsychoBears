@@ -4,6 +4,14 @@ import { rampageAssets } from "../config/rampageConfig.js";
 export class HUD {
   constructor(canvas, assets) {
     this.canvas = canvas;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    this.tips = [
+      "", touch ? "Arraste para dirigir e atirar" : "WASD para dirigir   •   Espaço para atirar",
+      touch ? "Toque no turbo para atropelar" : "Shift para atropelar com o turbo",
+      "Pegue o coração!", "Meia-noite na avenida", "Vida cheia? O coração vale 750 pontos",
+      "Os ursos perderam a linha", "Frente fria", "Quase lá. Pé embaixo!",
+      "Última saída antes do castelo", "A guarda real", "Desvie das faixas vermelhas",
+    ];
     const document = canvas.ownerDocument;
     this.stage = document.createElement("div");
     this.stage.className = "game-stage";
@@ -89,20 +97,15 @@ export class HUD {
     const wave = waves.banner ? waves.announcedWave : waves.currentWave;
     const kills = waves.banner ? 0 : waves.kills;
     const goal = waves.config.waves[wave - 1]?.requiredKills;
-    const label = boss ? "REI RETALHO   " + Math.ceil(100 * boss.hp / boss.maxHP) + "%" : goal ? "ONDA " + String(wave).padStart(2, "0") + "   •   " + kills + "/" + goal : "REI RETALHO";
+    const number = String(wave).padStart(2, "0");
+    const label = boss ? "REI RETALHO   " + Math.ceil(100 * boss.hp / boss.maxHP) + "%" :
+      goal ? "ONDA " + number + "   •   " + kills + "/" + goal : "CHEFE FINAL";
     if (this.count.textContent !== label) {
       this.objective.toggleAttribute("data-boss", Boolean(boss));
       this.count.textContent = label;
       this.objective.style.setProperty("--progress", boss ? boss.hp / boss.maxHP : Math.min(1, kills / goal || 0));
     }
-    const touch = this.touch ??= window.matchMedia("(pointer: coarse)").matches;
-    const tip = waves.banner && [
-      "", touch ? "Arraste para dirigir e atirar" : "WASD para dirigir   •   Espaço para atirar",
-      touch ? "Toque no turbo para atropelar" : "Shift para atropelar com o turbo",
-      "Pegue o coração!", "Meia-noite na avenida", "Vida cheia? O coração vale 750 pontos",
-      "Os ursos perderam a linha", "Frente fria", "Quase lá. Pé embaixo!",
-      "Última saída antes do castelo", "A guarda real", "Rei Retalho   •   Desvie das faixas vermelhas",
-    ][wave];
+    const tip = waves.banner && this.tips[wave];
     if (this.tip.textContent !== tip) this.tip.textContent = tip;
     const cooldown = Math.ceil(turbo.cooldown * 10);
     if (cooldown !== this.cooldown) {
@@ -156,6 +159,7 @@ export class HUD {
     }
     if (this.rampagePaused !== (paused || finished)) {
       this.rampagePaused = paused || finished;
+      this.route.inert = this.rampagePaused;
       this.root.toggleAttribute("data-paused", this.rampagePaused);
     }
   }

@@ -182,7 +182,7 @@ test('restart clears score, wave, kills, bullets, enemies and input; scene rende
   const renderer = {
     fillRect() { assert.fail('Unexpected wave background'); },
     drawText(label, x, y, { align }) {
-      assert.equal(label, 'WAVE 01');
+      assert.equal(label, 'ONDA 01');
       assert.equal(x, viewport.width / 2);
       assert.equal(align, 'center');
       calls.push('wave');

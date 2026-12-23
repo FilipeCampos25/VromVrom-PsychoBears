@@ -73,7 +73,11 @@ export class PlayerCar {
       this.transform.x += dx / length * this.speedX * speedMultiplier * deltaTime;
       this.transform.y += dy / length * this.speedY * speedMultiplier * deltaTime;
     }
+    const requestedX = this.x, requestedY = this.y;
     this.hitbox.constrain(this.bounds);
+    // Discard overscroll so reversing at a road edge takes effect immediately.
+    if (p && requestedX !== this.x) p.dx = 0;
+    if (p && requestedY !== this.y) p.dy = 0;
     this.horizontalDisplacement = this.x - oldX;
     this.updateWheels(deltaTime);
     this.verticalDisplacement = this.y - oldY;

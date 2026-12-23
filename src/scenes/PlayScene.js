@@ -66,6 +66,7 @@ export class PlayScene {
     this.enemies = new EnemySystem(this.assets, this.player.bounds, this.player,
       this.combat.config, this.waves, this.viewport);
     this.gameOver?.hide();
+    this.hud?.updateRoute(this.waves, this.turbo);
     this.hud?.show(this.rampage, this.waves.score, this.lives, this.survival.maxLives);
   }
   restart() { this.input.clear(); this.enter(); }
@@ -227,7 +228,8 @@ export class PlayScene {
     if (banner) {
       const center = this.viewport.width / 2;
       const top = this.viewport.height * 0.23;
-      renderer.drawText(banner, center, top, {
+      const title = banner === "BOSS FIGHT" ? "REI RETALHO" : banner.replace("WAVE", "ONDA");
+      renderer.drawText(title, center, top, {
         align: "center", color: "#ffda40", font: "700 84px Pixelify, monospace", outline: "#1d141b",
       });
     }

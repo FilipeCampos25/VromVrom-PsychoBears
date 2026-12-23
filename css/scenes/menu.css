@@ -51,3 +51,7 @@
 .record { color: #fda646; }
 .record b { color: var(--cream); }
 .title-tools button { font-size: .87em; }
+
+@media (pointer: coarse) {
+  .title-tools::after { content: "TOQUE PARA JOGAR"; color: var(--gold); text-shadow: 1px 2px #25071e; }
+}

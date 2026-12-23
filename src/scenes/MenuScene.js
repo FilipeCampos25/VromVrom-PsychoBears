@@ -5,7 +5,7 @@ export const guide = `
   <p><kbd>WASD</kbd> ou <kbd>← ↑ ↓ →</kbd> para dirigir<br>
   Segure <kbd>Espaço</kbd> para atirar • <kbd>Esc</kbd> para pausar</p>
   <p><kbd>Shift</kbd> ativa o turbo para atropelar os ursos.<br>No celular, arraste para dirigir e atirar.</p>
-  <p>Alinhe a janela do carro com os ursos. Cada baixa aumenta a Rampage e multiplica seus pontos.</p>`;
+  <p>Alinhe a janela com os ursos. A Rampage multiplica seus pontos. No nível 5×, você atira mais rápido.</p>`;
 
 export class MenuScene {
   constructor(stage, image, storage, onPlay) {
@@ -31,6 +31,7 @@ export class MenuScene {
     image.alt = "";
     this.playButton.append(image);
     this.playButton.addEventListener("click", onPlay);
+    this.playButton.onkeydown = event => { if (event.repeat) event.preventDefault(); };
     const help = this.root.querySelector(".help");
     const back = this.root.querySelector(".instructions button");
     const toggle = (show) => {

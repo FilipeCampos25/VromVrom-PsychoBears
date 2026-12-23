@@ -23,6 +23,10 @@ export class GameOverScene {
         </div>
       </div>
     `;
+    // Holding fire during defeat must not activate the focused restart button.
+    this.root.onkeydown = event => {
+      if (event.repeat && (event.code === "Space" || event.code === "Enter")) event.preventDefault();
+    };
     this.stats = this.root.querySelectorAll("[data-stat]");
     this.restartButton = this.root.querySelector('[data-action="restart"]');
     this.restartButton.addEventListener("click", onRestart);

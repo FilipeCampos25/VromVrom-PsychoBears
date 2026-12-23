@@ -81,12 +81,6 @@ export class Game {
       const canvas = this.renderer.canvas;
       canvas.tabIndex = -1;
       this.hud = new HUD(canvas, this.assets);
-      const boost = () => {
-        if (this.input.enabled && !play.paused) this.input.pressed.add("turbo");
-        canvas.focus({ preventScroll: true });
-      };
-      this.hud.turbo.onpointerdown = (event) => { event.preventDefault(); boost(); };
-      this.hud.turbo.onclick = (event) => { if (!event.detail) boost(); };
       const actions = {
         storage: this.storage,
         onRestart: () => {
@@ -111,6 +105,13 @@ export class Game {
           canvas.dispatchEvent(new CustomEvent("playerdeath", { detail }));
         },
       });
+      const boost = () => {
+        if (!this.input.enabled || play.paused) return;
+        canvas.focus({ preventScroll: true });
+        this.input.pressed.add("turbo");
+      };
+      this.hud.turbo.onpointerdown = (event) => { event.preventDefault(); boost(); };
+      this.hud.turbo.onclick = (event) => { if (!event.detail) boost(); };
       new PauseScene(this.hud, play, actions);
       this.scenes.register("play", play);
       this.scenes.register("menu", new MenuScene(this.hud.stage, this.assets.getImage("title"), this.storage, () => {

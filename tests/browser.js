@@ -57,7 +57,9 @@ try {
   for (let i = 3; i < pixels.length; i += 4) { transparent ||= pixels[i] === 0; partial ||= pixels[i] > 0 && pixels[i] < 255; }
   check(transparent && partial, "Neve preserva alpha transparente e parcial");
   const requestsBefore = performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length;
+  game.config = { ...game.config, debug: false };
   await snapshot("opening");
+  game.config = { ...game.config, debug: true };
   const initialOffset = environment.road.layer.offsetX;
   let updates = 0;
   const scene = game.scenes.current;
@@ -269,7 +271,7 @@ try {
   check(scene.waves.banner === "WAVE 01" && !scene.enemies.create(), "WAVE 01 bloqueia geração durante o aviso");
   debugLines.length = 0;
   game.render();
-  const bannerOnly = debugLines.length === 1 && debugLines[0] === "WAVE 01";
+  const bannerOnly = debugLines.length === 1 && debugLines[0] === "ONDA 01";
   originalUpdate(2);
   debugLines.length = 0;
   game.render();

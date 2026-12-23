@@ -18,6 +18,7 @@ export class PauseScene {
     restart.onclick = actions.onRestart;
     menu.onclick = actions.onMenu;
     pauseLabel.onkeydown = (event) => {
+      if (event.repeat && event.code === "Space") event.preventDefault();
       if (event.code === "Escape") {
         event.stopPropagation();
         if (!event.repeat) resume.click();
