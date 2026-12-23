@@ -38,7 +38,9 @@ O recorde e a opção de som ficam no navegador, na chave `vromvrom.psychoBears.
 
 GitHub Pages pode servir a raiz do projeto ou uma subpasta. Para distribuir apenas o jogo, mantenha `index.html`, `src/`, `css/` e `assets/` juntos, com a capitalização original. O jogo funciona com caminhos relativos, sem instalação, build, CDN ou servidor de aplicação.
 
-O arquivo [Menu.png](assets/sprites/environment/menu_start/Menu.png) aparece no título. A coroa e a capa do chefe, a luz da cidade, os corações e os efeitos são desenhados em tempo de execução. Os PNGs fornecidos permanecem intactos. Para uma futura edição de imagem, preserve primeiro uma cópia em `originais/<caminho original>` sem sobrescrever backups existentes.
+O menu anima a roda, a neve, as faíscas e os reflexos sobre o [PNG original](assets/sprites/environment/menu_start/Menu.png). A opção de reduzir movimento do sistema desativa esses efeitos. A moldura de TV ocupa o espaço restante em volta da tela 16:9. O limite de exibição é 1536 × 864 pixels CSS, correspondente à largura da arte de título. O Canvas do jogo continua em 1920 × 1080.
+
+A coroa e a capa do chefe, a luz da cidade, os corações e os efeitos são desenhados em tempo de execução. Os PNGs fornecidos permanecem intactos. Para uma futura edição de imagem, preserve primeiro uma cópia em `originais/<caminho original>` sem sobrescrever backups existentes.
 
 A trilha e os efeitos originais usam [Web Audio](src/core/AudioManager.js). A fonte local Pixelify Sans inclui a [licença SIL Open Font License 1.1](assets/fonts/OFL.txt).
 

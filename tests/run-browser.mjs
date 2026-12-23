@@ -140,6 +140,31 @@ try {
       if (width >= 1920 && height >= 1080) assert.deepEqual([view.width, view.height], [1536, 864]);
     };
     for (const size of sizes) await checkTV(...size);
+    const readFX = () => evaluate("document.querySelector('.title-fx').toDataURL()");
+    const checkMotion = async value => {
+      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
+      await delay(180);
+      const before = await readFX();
+      await delay(260);
+      const changed = before !== await readFX();
+      assert.equal(changed, value === "no-preference", "Title animation follows reduced-motion");
+    };
+    await checkMotion("reduce");
+    await checkMotion("no-preference");
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.start img')).imageRendering"), "pixelated");
+    await evaluate("document.querySelector('.help').click()");
+    const guideFX = await readFX();
+    await delay(200);
+    assert.equal(await readFX(), guideFX, "Instructions pause the title effects");
+    await evaluate("document.querySelector('.instructions button').click()");
+    if (base) {
+      await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      await delay(100);
+      const mobile = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(root, ".tmp", "title-mobile.png"), Buffer.from(mobile.data, "base64"));
+      await checkTV(1280, 800);
+    }
+    console.log("TV and title tested in seven sizes, motion and reduced-motion passed.");
     const title = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(root, ".tmp", "title.png"), Buffer.from(title.data, "base64"));
     for (const type of ["keyDown", "keyUp"]) {

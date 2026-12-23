@@ -26,7 +26,11 @@ O Canvas emite os seguintes eventos com dados em `event.detail`.
 
 ## Renderização e som
 
-O Canvas tem 1920 × 1080 pixels lógicos. O CSS ajusta a apresentação em 16:9. A área de movimento vai de X 0 a 1920 e Y 486 a 1080. O cenário combina prédios, neve distante, estrada e iluminação de `NightRide`. Os avisos do chefe aparecem no asfalto. A profundidade dos atores segue a base dos sprites. Projéteis, efeitos, neve próxima e avisos de onda completam o quadro.
+O Canvas de jogo tem 1920 × 1080 pixels lógicos. Em `css/television.css`, a tela de 16:9 usa o menor limite entre o espaço horizontal disponível, o espaço vertical convertido em largura e 1536 px. O Canvas e a interface compartilham esse retângulo. A moldura e os alto-falantes ficam fora dele.
+
+No menu, a janela de 1536 × 864 começa 44 pixels abaixo do topo da imagem de título. Uma camada transparente de 768 × 432 em `TitleEffects` desenha as animações a 24 quadros por segundo no loop existente. A camada para nas instruções e sai de cena durante o jogo. A nitidez adicional se aplica à ilustração acima de 640 px de largura.
+
+A área de movimento vai de X 0 a 1920 e Y 486 a 1080. O cenário combina prédios, neve distante, estrada e iluminação de `NightRide`. Os avisos do chefe aparecem no asfalto. A profundidade dos atores segue a base dos sprites. Projéteis, efeitos, neve próxima e avisos de onda completam o quadro.
 
 `HUD` mantém a moldura e os retratos originais no DOM. A barra de objetivo passa de eliminações para vida do chefe. A interface continua ativa enquanto o Canvas conserva o quadro pausado. `AudioManager` usa o relógio de um AudioContext e agenda notas com 120 ms de antecedência. O arranjo muda entre título, estrada e chefe. O jogo pode rodar sem Web Audio.
 

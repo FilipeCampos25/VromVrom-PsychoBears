@@ -1,3 +1,5 @@
+import { TitleEffects } from "../ui/TitleEffects.js";
+
 export const titleAsset = { id: "title", src: "./assets/sprites/environment/menu_start/Menu.png" };
 
 export const guide = `
@@ -15,7 +17,14 @@ export class MenuScene {
     this.root.hidden = true;
     this.root.setAttribute("aria-label", "Vrom Vrom • Psycho Bears");
     this.root.innerHTML = `
-      <button class="start" aria-label="Jogar (Enter)"></button>
+      <button class="start" aria-label="Jogar (Enter)">
+        <svg class="title-filter" aria-hidden="true" width="0" height="0">
+          <filter id="title-ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+            <feConvolveMatrix order="3" kernelMatrix="0 -1 0 -1 11 -1 0 -1 0" divisor="7" preserveAlpha="true"/>
+          </filter>
+        </svg>
+        <span class="title-shine"></span>
+      </button>
       <div class="title-tools">
         <div class="record">RECORDE <b></b></div>
         <button class="help">Como jogar</button>
@@ -29,7 +38,8 @@ export class MenuScene {
       </div>`;
     this.playButton = this.root.querySelector(".start");
     image.alt = "";
-    this.playButton.append(image);
+    this.playButton.prepend(image);
+    this.effects = new TitleEffects(this.playButton);
     this.playButton.addEventListener("click", onPlay);
     this.playButton.onkeydown = event => { if (event.repeat && ["Enter", "Space"].includes(event.code)) event.preventDefault(); };
     const help = this.root.querySelector(".help");
@@ -54,6 +64,8 @@ export class MenuScene {
     this.playButton.focus({ preventScroll: true });
   }
   exit() { this.root.hidden = true; }
-  update() {}
+  update(dt) {
+    if (!this.playButton.inert) this.effects.update(dt);
+  }
   render() {}
 }
