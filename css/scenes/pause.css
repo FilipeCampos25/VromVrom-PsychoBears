@@ -1,1 +1,12 @@
-/* Reserved for future scenes/pause presentation. */
+.game-stage .pause-button {
+  position: absolute;
+  top: 3%;
+  right: 1.6%;
+  font: bold clamp(14px, 1.65cqw, 28px)/1 monospace;
+  padding: .35em .43em;
+}
+.lives-hud { right: max(6.5%, 47px); }
+.game-stage:has(.game-paused:not([hidden]), .game-over:not([hidden])) .pause-button { display: none; }
+
+.game-paused .game-overlay-panel { width: min(100%, 30em); }
+.game-paused .game-overlay-actions { font-size: .92em; }

@@ -1,1 +1,15 @@
-/* Reserved for future scenes/gameover presentation. */
+.game-over-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  margin: 0.7em 0;
+}
+
+.game-over-stats dt { color: #efbda3; }
+
+.game-over-stats dd {
+  margin: 0.15em 0 0;
+  color: #fff2dc;
+  font-size: 1.2em;
+  overflow-wrap: anywhere;
+}

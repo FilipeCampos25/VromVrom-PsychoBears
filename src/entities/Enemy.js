@@ -34,7 +34,12 @@ export class Enemy {
     return true;
   }
   render(renderer) {
-    if (this.active) renderer.drawImage(this.animator.currentFrame, this.x, this.y,
+    if (!this.active) return;
+    if (this.hp < this.maxHP) {
+      renderer.fillRect(this.x + 32, this.y - 15, 100, 13, "#190f1d");
+      renderer.fillRect(this.x + 35, this.y - 12, 94 * this.hp / this.maxHP, 7, "#ffce4e");
+    }
+    renderer.drawImage(this.animator.currentFrame, this.x, this.y,
       this.visual.width, this.visual.height, this.config.filter);
   }
 }

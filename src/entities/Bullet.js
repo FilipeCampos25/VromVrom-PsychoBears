@@ -15,5 +15,8 @@ export class Bullet {
       this.x + this.config.length > 0 && this.y + this.config.thickness / 2 > 0 &&
       this.y - this.config.thickness / 2 < height;
   }
-  render(renderer) { renderer.drawBullet(this.x, this.y, this.config); }
+  render(renderer) {
+    renderer.fillRect?.(Math.round(this.x - 23), Math.round(this.y - 2), 24, 4, "#ff9d36bf");
+    renderer.drawBullet(this.x, this.y, this.config);
+  }
 }

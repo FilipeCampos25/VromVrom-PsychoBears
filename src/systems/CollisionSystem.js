@@ -14,7 +14,7 @@ export class CollisionSystem {
       if (box.x >= playerBox.right || box.right <= playerBox.x ||
           box.y >= playerBox.bottom || box.bottom <= playerBox.y) continue;
       this.nextContacts.add(enemy);
-      if (!this.contacts.has(enemy)) this.onPlayerHit?.();
+      if (!this.contacts.has(enemy)) this.onPlayerHit?.(enemy);
     }
     [this.contacts, this.nextContacts] = [this.nextContacts, this.contacts];
   }

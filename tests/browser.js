@@ -6,6 +6,19 @@ import { enemyConfig } from "../src/config/enemyConfig.js";
 import { rampageAssets } from "../src/config/rampageConfig.js";
 import { Environment } from "../src/world/Environment.js";
 
+async function snapshot(name) {
+  if (!location.search.includes("capture")) return;
+  game.render();
+  await document.fonts.ready;
+  window.scrollTo(0, 0);
+  document.documentElement.dataset.snapshot = name;
+  await new Promise(resolve => {
+    const timeout = setTimeout(resolve, 5000);
+    window.nextCapture = () => { clearTimeout(timeout); resolve(); };
+  });
+  delete document.documentElement.dataset.snapshot;
+}
+
 const results = document.querySelector("#results");
 const canvas = document.querySelector("canvas");
 const checks = [];
@@ -14,14 +27,23 @@ function check(condition, description) {
   checks.push(`PASS: ${description}`);
 }
 const game = new Game(canvas, { ...gameConfig, debug: true });
+// Running the harness on the published site must never replace a real high score.
+game.storage.save = () => {};
+game.storage.best = 0;
+game.storage.muted = false;
 try {
   const first = game.initialize();
   check(first === game.initialize(), "Inicialização concorrente compartilha a mesma promessa");
   await first;
+  check(game.scenes.currentName === "menu" && document.activeElement.matches(".start"), "Menu abre com Jogar em foco");
+  document.querySelector(".help").click();
+  check(!document.querySelector(".instructions").hidden, "Instruções abrem antes de jogar");
+  document.querySelector(".instructions button").click();
+  document.querySelector(".start").click();
   check(game.scenes.currentName === "play" && game.boot.status === "ready", "Boot carrega antes de entrar em PlayScene");
   check(canvas.width === 1920 && canvas.height === 1080, "Resolução lógica 1920 x 1080");
   check(game.renderer.context.imageSmoothingEnabled === false, "Suavização configurável");
-  check(game.assets.count === 34, "34 imagens reais pré-carregadas, incluindo os cinco assets da Rampage");
+  check(game.assets.count === 35, "35 imagens reais pré-carregadas, incluindo os cinco assets da Rampage");
   const environment = game.scenes.current.environment;
   check(environment.layers[1].image === environment.layers[3].image, "Neve compartilha a mesma referência");
   const probe = document.createElement("canvas"); probe.width = 1920; probe.height = 1080;
@@ -35,13 +57,33 @@ try {
   for (let i = 3; i < pixels.length; i += 4) { transparent ||= pixels[i] === 0; partial ||= pixels[i] > 0 && pixels[i] < 255; }
   check(transparent && partial, "Neve preserva alpha transparente e parcial");
   const requestsBefore = performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length;
+  game.config = { ...game.config, debug: false };
+  await snapshot("opening");
+  game.config = { ...game.config, debug: true };
   const initialOffset = environment.road.layer.offsetX;
   let updates = 0;
   const scene = game.scenes.current;
   const originalUpdate = scene.update.bind(scene);
   scene.update = (dt) => { updates++; originalUpdate(dt); };
   game.start(); game.start();
+  if (location.search.includes("capture")) {
+    await snapshot("audio");
+    const { ctx, master } = game.audio;
+    check(ctx?.state === "running", "Interação libera Web Audio");
+    const analyser = ctx.createAnalyser();
+    master.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    let peak = 0;
+    for (let i = 0; i < 15; i++) {
+      await new Promise(resolve => setTimeout(resolve, 30));
+      analyser.getFloatTimeDomainData(samples);
+      peak = Math.max(peak, ...samples.map(Math.abs));
+    }
+    check(peak > .001 && peak < 1 && game.audio.step > 0, "Trilha ativa com sinal abaixo da saturação");
+    master.disconnect(analyser);
+  }
   await new Promise((resolve) => setTimeout(resolve, 750));
+  document.documentElement.dataset.fps = game.loop.fps.toFixed(1);
   check(updates > 1 && game.loop.fps > 0, "requestAnimationFrame real atualiza e calcula FPS");
   check(environment.road.layer.offsetX !== initialOffset, "Ambiente se move no loop real");
   check(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length === requestsBefore,
@@ -113,6 +155,9 @@ try {
   key("keyup"); game.update(0.001); check(player.jesterState === 0, "Soltar disparo contínuo retorna ao repouso");
   key("keydown"); game.update(0); window.dispatchEvent(new Event("blur")); game.update(0);
   check(!game.input.isDown("shoot") && player.jesterState === 0, "Perda de foco limpa disparos e animação");
+  check(scene.paused, "Perda de foco pausa a partida");
+  document.querySelector(".game-paused button").click();
+  check(!scene.paused && document.activeElement === canvas, "Retomar devolve o foco ao jogo");
   game.update(1.1); check(scene.combat.bullets.length === 0, "Projéteis são removidos automaticamente");
   const bulletPixels = game.renderer.context;
   game.renderer.drawBullet(100, 100, scene.combat.config.bullet);
@@ -226,7 +271,7 @@ try {
   check(scene.waves.banner === "WAVE 01" && !scene.enemies.create(), "WAVE 01 bloqueia geração durante o aviso");
   debugLines.length = 0;
   game.render();
-  const bannerOnly = debugLines.length === 1 && debugLines[0] === "WAVE 01";
+  const bannerOnly = debugLines.length === 1 && debugLines[0] === "ONDA 01";
   originalUpdate(2);
   debugLines.length = 0;
   game.render();
@@ -291,7 +336,22 @@ try {
   originalUpdate(3);
   check(completions.length === 1 && completions[0].wave === 10 && completions[0].score === scene.waves.score,
     "O Canvas emite um único wavescomplete após a décima wave");
-  scene.restart();
+  const victories = [];
+  canvas.addEventListener("victory", e => victories.push(e.detail));
+  originalUpdate(1.8);
+  originalUpdate(.5);
+  check(scene.boss.state === "warn" && game.audio.track === "boss", "Chefe anuncia o ataque e troca de música");
+  await snapshot("boss");
+  scene.boss.takeDamage(scene.boss.hp);
+  originalUpdate(0);
+  originalUpdate(2);
+  game.render();
+  check(victories.length === 1 && victories[0].won && !document.querySelector(".game-over").hidden,
+    "Vitória mostra resultado distinto e dispara evento uma vez");
+  check(game.storage.best >= victories[0].score, "Recorde atualizado na vitória");
+  await snapshot("victory");
+  document.querySelector('[data-action="restart"]').click();
+  check(!scene.boss && !scene.result && scene.lives === 3, "Reinício após a vitória descarta o chefe");
   check(scene.waves.score === 0 && scene.waves.currentWave === 1 && scene.enemies.enemies.length === 0 && scene.combat.bullets.length === 0, "Restart resets entire match");
   const hud = document.querySelector(".rampage-hud");
   const frame = hud.querySelector(".rampage-frame");
@@ -352,6 +412,7 @@ try {
     game.render();
   };
   togglePause();
+  await snapshot("pause");
   const pausedRoad = scene.environment.road.layer.offsetX;
   game.update(1);
   check(scene.rampage.points === 550 && scene.environment.road.layer.offsetX === pausedRoad &&
@@ -365,7 +426,95 @@ try {
   scene.restart();
   check(scene.rampage.points === 0 && hud.dataset.level === "1" && fill.style.getPropertyValue("--rampage-fill") === "0",
     "Reiniciar também limpa imediatamente o HUD da Rampage");
+
+  const hearts = [...document.querySelectorAll(".life-heart")];
+  const visibleHearts = () => hearts.filter(heart => heart.hasAttribute("data-filled")).length;
+  const heartBounds = () => JSON.stringify(hearts.map(heart => heart.getBoundingClientRect().toJSON()));
+  const initialHeartBounds = heartBounds();
+  check(hearts.length === 3 && visibleHearts() === 3, "HUD inicia com três corações");
+  const overlay = document.querySelector(".game-over");
+  const menu = document.querySelector(".main-menu");
+  const deathResults = [];
+  canvas.addEventListener("playerdeath", ({ detail }) => deathResults.push(detail));
+  game.start();
+  game.update(2);
+  const firstContact = scene.enemies.create();
+  firstContact.speed = 0;
+  firstContact.transform.x = scene.player.hitbox.x - firstContact.config.hitbox.offsetX;
+  firstContact.transform.y = scene.player.hitbox.y - firstContact.config.hitbox.offsetY;
+  game.update(0);
+  check(visibleHearts() === 2 && heartBounds() === initialHeartBounds &&
+    getComputedStyle(hearts[2], "::before").animationName === "heart-lost",
+  "Contato escurece e anima somente o coração perdido sem mudar sua posição");
+  game.update(.125);
+  const blinkDraws = [];
+  scene.player.render({ drawImage: (...args) => blinkDraws.push(args) }, scene.playerOpacity);
+  check(blinkDraws.every(args => args[6] > 0 && args[6] < 1 && args[6] === blinkDraws[0][6]),
+    "Carro e personagem piscam juntos durante a invulnerabilidade");
+  filtered.context.clearRect(0, 0, 2, 1);
+  filtered.drawImage(swatch, 0, 0, 1, 1, "none", 0.5);
+  filtered.drawImage(swatch, 1, 0, 1, 1);
+  const blinkPixels = filtered.context.getImageData(0, 0, 2, 1).data;
+  check(blinkPixels[3] === 128 && blinkPixels[7] === 255, "Opacidade do jogador não afeta desenhos posteriores");
+
+  const finishMatch = () => {
+    const lives = scene.lives;
+    for (let i = 0; i < lives; i++) {
+      game.update(scene.invulnerabilityRemaining);
+      scene.takeDamage();
+    }
+  };
+  finishMatch();
+  check(visibleHearts() === 0 && !overlay.hidden && overlay.querySelector("h1").textContent === "GAME OVER" &&
+    overlay.querySelector('[data-stat="score"]').textContent === "0" &&
+    overlay.querySelector('[data-stat="wave"]').textContent === "1" &&
+    overlay.querySelector('[data-stat="totalKills"]').textContent === "0" &&
+    overlay.querySelector('[data-stat="highestMultiplier"]').textContent === "1×",
+  "Game Over mostra os quatro valores finais");
+  const overlayBounds = overlay.getBoundingClientRect();
+  const restart = overlay.querySelector('[data-action="restart"]');
+  const menuButton = overlay.querySelector('[data-action="menu"]');
+  check([restart, menuButton].every(button => {
+    const box = button.getBoundingClientRect();
+    return box.top >= overlayBounds.top && box.bottom <= overlayBounds.bottom;
+  }), "As duas ações do Game Over cabem na área de jogo");
+  scene.takeDamage();
+  const endKey = new KeyboardEvent("keydown", { code: "Space", bubbles: true, cancelable: true });
+  canvas.dispatchEvent(endKey);
+  check(deathResults.length === 1 && !game.input.enabled && !endKey.defaultPrevented &&
+    document.activeElement === restart, "Game Over dispara uma vez, bloqueia disparos e foca Reiniciar");
+  const generation = game.loop.generation;
+  restart.click();
+  check(overlay.hidden && visibleHearts() === 3 && hearts.every(heart => !heart.hasAttribute("data-lost")) &&
+    game.loop.generation === generation && game.input.enabled && document.activeElement === canvas,
+  "Reiniciar repõe corações e controles no mesmo loop");
+  finishMatch();
+  menuButton.click();
+  check(deathResults.length === 2 && overlay.hidden && !menu.hidden && hud.hidden &&
+    game.scenes.currentName === "menu" && !game.input.enabled, "Menu principal descarta a partida encerrada");
+  menu.querySelector("button").click();
+  check(menu.hidden && !hud.hidden && visibleHearts() === 3 && game.scenes.currentName === "play" &&
+    game.loop.generation === generation && game.input.enabled && !scene.result && scene.waves.currentWave === 1,
+  "Jogar no menu inicia uma partida limpa com o mesmo loop");
+  game.stop();
   check(performance.getEntriesByType("resource").filter(r => r.initiatorType === "img").length === requestsBefore, "Enemy animation and waves issue no new image requests");
+  if (location.search.includes("capture") && innerWidth === 1280) {
+    const { drive } = await import("./drive.mjs");
+    const captured = new Set();
+    const sample = (run, frame) => {
+      const key = run.boss?.buttons.length ? "buttons" :
+        run.pickup ? "heart" : run.turbo.active ? "turbo" : run.waves.currentWave;
+      if (frame % 30 || captured.has(key) || run.waves.banner && !run.pickup) return;
+      if (key === "heart" && run.pickup.x > 1550) return;
+      if (typeof key === "number" && run.enemies.enemies.length === 0) return;
+      game.renderer.beginFrame();
+      run.render(game.renderer);
+      captured.add(key);
+    };
+    const run = drive(2, .15, 60, { assets: game.assets, sample });
+    check(run.won && captured.has("buttons") && captured.has("heart") && captured.has("turbo") &&
+      captured.has(1) && captured.has(10), "Simulação completa com amostras reais de todas as mecânicas");
+  }
   game.destroy(); game.destroy();
   check(!game.input.attached && game.scenes.current === null, "Destruição remove listeners e cena");
   const invalid = new Game(document.createElement("canvas"), { ...gameConfig, canvas: { width: 0, height: 1 } });

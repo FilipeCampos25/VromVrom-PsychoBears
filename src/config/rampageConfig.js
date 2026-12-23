@@ -11,6 +11,7 @@ export const rampageAssets = Object.freeze({
 
 export const rampageConfig = Object.freeze({
   maxPoints: 550,
+  damagePenalty: 75,
   killPoints: Object.freeze(Object.fromEntries(
     Object.entries(enemyTiers).map(([tier, { rampagePoints }]) => [tier, rampagePoints]))),
   defaultTier: 1,

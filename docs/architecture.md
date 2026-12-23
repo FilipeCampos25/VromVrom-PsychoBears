@@ -1,63 +1,52 @@
-﻿# Arquitetura — etapa 05.1
+# Arquitetura do Vrom Vrom
 
-## Inicialização e ciclo de vida
+## Ciclo de vida
 
-HTML → main.js → Game.initialize() → BootScene.load() → AssetManager.loadAll(manifests do ambiente, jogador e inimigos) → PlayScene.enter() → Environment + PlayerCar. Game.start() ocorre após carregar as 29 imagens. Inicializações concorrentes compartilham a promessa; falhas identificam recurso/caminho no alerta do bootstrap.
+`index.html` carrega `src/main.js`. A instância de `Game` mantém um único `GameLoop`, um `SceneManager` e os serviços de entrada, renderização, imagens, áudio e persistência. O primeiro quadro e a retomada do loop usam delta zero. O limite por quadro é 0,1 s.
 
-Game mantém Renderer, InputManager, AssetManager, SceneManager e GameLoop. O loop usa requestAnimationFrame, delta em segundos limitado a 0,1 s e delta zero no primeiro frame/retomada. Visibilidade limpa relógio e entrada; exceções interrompem o loop. Cada update entrega entrada à cena e limpa bordas em finally. PlayScene captura teclado enquanto o jogo roda; stop/destroy desabilitam captura. ValidationScene permanece legado, sem registro normal.
+`BootScene` pré-carrega 35 imagens. São cinco do ambiente, 18 do carro e da personagem, seis dos ursos, cinco da Rampage e uma do título. `AssetManager` deduplica URLs e prepara os três recortes de `jester/up` em superfícies de 353 × 165, na posição (144, 0). Uma falha de carga identifica o recurso no alerta da página.
 
-## Responsabilidades
+`MenuScene` usa o próprio PNG do título como botão. Jogar chama `PlayScene.enter()`, que cria os sistemas de uma partida. `PauseScene` e `GameOverScene` são interfaces sobre a partida. A pausa preserva tempos, entidades e efeitos. A troca de aba limpa a entrada, pausa o jogo e silencia o áudio. Reiniciar substitui os sistemas sem registrar outro loop. Voltar ao menu mantém os recursos em cache.
 
-| Módulo | Responsabilidade |
+## Fluxo de uma partida
+
+1. `InputManager` agrega as teclas e os deslocamentos relativos do ponteiro. `PlayerCar` usa o mesmo limite de velocidade para teclado e arraste. A hitbox do carro ocupa a carroceria e as rodas. A personagem pode ultrapassar visualmente o meio-fio.
+2. `WaveSystem` alterna aviso, geração e limpeza. `EnemySystem` escolhe o tipo por peso. `SpawnSystem` só posiciona ursos em alturas alcançáveis e cancela chegadas pendentes ao atingir a meta. O primeiro grupo espera o intervalo da onda.
+3. `CombatSystem` resolve o primeiro impacto por varredura horizontal relativa e considera o tempo de coexistência das entidades. `CollisionSystem` detecta o início de contatos. Disparos e atropelamentos passam pela mesma recompensa de onda, com proteção contra duplicatas.
+4. Ao final de cada onda par surge um `Pickup`. O estágio seguinte só libera novos ursos após o aviso. Depois da décima onda, `Boss` assume os ataques. O retorno do rei pela borda direita zera a duração da varredura para impedir colisões durante o reposicionamento.
+5. A derrota congela o resultado de imediato. A vitória inclui 1,65 s de fuga antes do placar. O bônus entra uma vez. `StorageManager` só substitui o melhor resultado por um valor maior.
+
+O Canvas emite os seguintes eventos com dados em `event.detail`.
+
+| Evento | Quando | Dados |
+| --- | --- | --- |
+| `wavescomplete` | Início da luta final | `wave`, `kills` da última onda, `score`, `rampagePoints` |
+| `playerdeath` | Fim da última vida | `score`, `wave`, `totalKills`, `highestMultiplier` |
+| `victory` | Fim da fuga | Mesmo resumo, mais `won` e `bonus`, já incluído no placar |
+
+## Renderização e som
+
+O Canvas de jogo tem 1920 × 1080 pixels lógicos. Em `css/television.css`, a tela de 16:9 usa o menor limite entre o espaço horizontal disponível, o espaço vertical convertido em largura e 1536 px. O Canvas e a interface compartilham esse retângulo. A moldura e os alto-falantes ficam fora dele.
+
+No menu, a janela de 1536 × 864 começa 44 pixels abaixo do topo da imagem de título. Uma camada transparente de 768 × 432 em `TitleEffects` desenha as animações a 24 quadros por segundo no loop existente. A camada para nas instruções e sai de cena durante o jogo. A nitidez adicional se aplica à ilustração acima de 640 px de largura.
+
+A área de movimento vai de X 0 a 1920 e Y 486 a 1080. O cenário combina prédios, neve distante, estrada e iluminação de `NightRide`. Os avisos do chefe aparecem no asfalto. A profundidade dos atores segue a base dos sprites. Projéteis, efeitos, neve próxima e avisos de onda completam o quadro.
+
+`HUD` mantém a moldura e os retratos originais no DOM. A barra de objetivo passa de eliminações para vida do chefe. A interface continua ativa enquanto o Canvas conserva o quadro pausado. `AudioManager` usa o relógio de um AudioContext e agenda notas com 120 ms de antecedência. O arranjo muda entre título, estrada e chefe. O jogo pode rodar sem Web Audio.
+
+## Onde ajustar
+
+| Arquivo em `src/` | Parâmetros |
 | --- | --- |
-| gameConfig | Resolução, fundo, suavização, delta máximo e debug |
-| environmentConfig | Manifest, camadas, velocidades, escala, neve e roadBounds |
-| playerConfig | Manifest explícito, dimensões, origem, hitbox, velocidades e tempos |
-| AssetManager / BootScene | Pré-carga/cache por URL, referências compartilhadas, erros identificáveis |
-| PlayScene | Coordenação de Environment/PlayerCar, atualização e ordem de desenho |
-| PlayerCar | Entidade única, movimento normalizado, composição de duas camadas |
-| Transform | Origem visual superior esquerda compartilhada |
-| Hitbox | Geometria física independente da arte, vinculada ao Transform; limites |
-| Animator / AnimationSystem | Referências/durações/estado de quadros / avanço em segundos com loop |
-| ScrollingLayer | Imagem, dimensões, velocidade, escala, alpha, offsets e repetição |
-| BackgroundScroller | Scrolling modular e cópias contíguas com bordas compartilhadas |
-| Environment / Road | Camadas, neve e multiplicador / estrada e limites configuráveis |
-| Renderer / utils/debug | Canvas 2D e primitivas / indicadores e retângulos de depuração |
+| `config/gameConfig.js` | Resolução, vidas, proteção, piscar, `debug` e `waveDebug` |
+| `config/environmentConfig.js` | Limites, parallax, neve, pesos e antirrepetição da estrada |
+| `config/playerConfig.js` | Camadas, direções, velocidade e animação das rodas |
+| `config/combatConfig.js` | Cadência, dano, animação e trajetória |
+| `config/enemyConfig.js` | Atributos, imagens e grupos de um a três ursos |
+| `config/waveConfig.js` | Metas, intervalos, pesos e progressão da pista |
+| `config/rampageConfig.js` | Retratos, limiares, bônus e penalidades |
+| `systems/Turbo.js` | Duração e recarga |
+| `entities/Boss.js` | Padrões, duração, vida e arte do Rei Retalho |
+| `core/AudioManager.js` | Melodia, timbres, ritmo e efeitos |
 
-## Coordenadas e composição
-
-Canvas fixo em 1920 × 1080; CSS centraliza e escala a apresentação em 16:9. Buffer independente de resize/devicePixelRatio. Suavização desativada. Assets nunca são alterados.
-
-Prédios usam escala 1; estrada atual (1672 × 941) usa 1920/1672, preservando proporção. Neve distante usa 0,5 e próxima 1. Prédios/estrada repetem em X; neve em X/Y. Offsets acumulam velocidade × delta × multiplicador, normalizados pela dimensão. Bordas de tiles compartilham arredondamento, sem espelhamento ou corte de origem. Multiplicador zero congela; ocultar neve não reinicia a fase.
-
-Ordem: prédios (10) → neve distante (20) → estrada/árvores/postes/reflexos (30) → carro e personagem (40) → neve próxima (50) → debug. Environment fornece renderBehindEntities/renderInFrontOfEntities. PlayerCar desenha carro antes da personagem usando exatamente o mesmo retângulo. Alpha source-over preservado.
-
-PlayerCar começa em (360,650), com visual 345,6 × 161,54 e escala uniforme 0,97904. Hitbox tem offset (10,83) e tamanho 330 × 80 em pixels do asset, multiplicados pela escala em playerConfig. Não deriva automaticamente do alpha nem inclui personagem. Hitbox referencia o mesmo Transform; dimensões físicas e visuais são independentes.
-
-Road expõe limites X=0…1920 e Y=510…1080, abaixo da calçada. Movimento usa WASD/setas, normaliza diagonais, aplica 480 px/s por eixo e limita posição considerando geometria física e offsets. Faixas são referências visuais. O ambiente se desloca independentemente do jogador.
-
-## Animação e recursos
-
-playerConfig declara 18 sprites em car/jester e neutral/up/down. AssetManager prepara os recortes jester/up em canvas 353 x 165 antes de PlayScene; PlayerCar valida todas as camadas. O manifest usa caminhos relativos e nenhuma listagem de pastas.
-
-PlayerCar seleciona visualDirection pelo deslocamento Y efetivo depois de Hitbox.constrain. O retorno a neutral ocorre depois de 0,08 s sem deslocamento. directional.enabled=false usa somente neutral. Ambas as camadas consultam esse estado e compartilham o destino.
-
-Um Animator de rodas usa cruzeiro de 30 FPS e frequência dinâmica de 15 a 45 FPS, independente do ambiente. PlayerCar usa deslocamento horizontal efetivo para definir o alvo e integra a transição exponencial no relógio existente. Trocar imagens preserva fase e tempo residual. Parâmetros e testes estão em [validação 05.2](wheel-animation-validation.md). CombatSystem e AnimationSystem preservam os tempos de disparo e os quadros 1/2 da rajada (base zero). Bullet permanece horizontal; apenas a origem visual recebe offsets por perspectiva.
-
-Detalhes da composicao autorizada, parametros e testes: [etapa 05.1](directional-validation.md).
-
-Game aceita ambiente opcional no terceiro argumento. PlayScene recebe InputManager no terceiro argumento. exit libera Environment/PlayerCar; imagens ficam no cache de Game. Components e AnimationSystem são reutilizáveis sem dependência de combate.
-
-## Debug e escopo
-
-gameConfig.debug habilita FPS, delta, cena, ações, carregamento, camadas, offsets, posição, velocidade efetiva, tamanho visual, hitbox, limites, quadro do carro e estado da personagem. Limites em ciano, hitbox em amarelo. Desativado, nenhum overlay de debug é desenhado.
-
-Com disparos; sem colisões com entidades, vidas, combustível, áudio, menus ou dependências externas. Campos legados de sobrevivência em gameConfig não são utilizados pelo jogador. Relatório histórico: [ambiente](environment-validation.md); entrega atual: [jogador](player-validation.md).
-
-## Inimigos, impactos e progress?o
-
-Enemy reutiliza Transform, Hitbox (exclusivamente impactos), Animator e AnimationSystem. EnemySystem armazena pares de imagens em cache, entidades e IDs; SpawnSystem sorteia intervalos e Y cont?nuo dentro da interse??o estrada/alcance do cano. A margem superior de 24 px mant?m o visual abaixo de Y=510 sem alterar roadBounds ou jogador. Inst?ncias guardam onda e imagens de origem.
-
-PlayScene atualiza ambiente, jogador, inimigos e combate, depois remove alvos inativos/fora da tela. CombatSystem faz varredura relativa horizontal contra ret?ngulos, incluindo o movimento do inimigo, comprimento/espessura do proj?til e o tempo de coexist?ncia quando uma entidade nasce durante o frame. Resolve o primeiro alvo antes de descartar proj?teis fora do viewport; cada proj?til ? consumido uma vez. A geometria n?o restringe nenhum movimento.
-
-WaveSystem guarda score/kills e deriva a onda, limitada a tr?s. A recompensa s? ocorre quando takeDamage retorna uma nova elimina??o. HUD provis?rio pertence ? apresenta??o da cena; detalhes pertencem a utils/debug. restart limpa entrada e recria os sistemas; exit libera refer?ncias. Sem altera??o da composi??o do jogador, estrada, parallax, neve ou rodas.
+Os JSONs em `data/` são reservas históricas. O jogo usa os módulos acima diretamente.

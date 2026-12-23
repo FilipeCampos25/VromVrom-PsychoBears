@@ -25,7 +25,9 @@ export class Renderer {
   }
 
   beginFrame() {
-    this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (!/^#[0-9a-f]{6}$/i.test(this.backgroundColor)) {
+      this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
     this.fillRect(0, 0, this.canvas.width, this.canvas.height, this.backgroundColor);
   }
 
@@ -52,6 +54,13 @@ export class Renderer {
     this.context.restore();
   }
 
+  drawShadow(entity) {
+    const { width, height } = entity.visual;
+    const x = entity.x + width / 2, y = entity.y + height - 10;
+    this.fillRect(x - width * .38, y - 5, width * .76, 12, "#0a051088");
+    this.fillRect(x - width * .28, y + 7, width * .56, 5, "#0a051077");
+  }
+
   drawBullet(x, y, { length, thickness, colors }) {
     // Integer adjacent rectangles: one shared drawing routine, no graphic allocations.
     const left = Math.round(x), top = Math.round(y - thickness / 2);
@@ -62,16 +71,17 @@ export class Renderer {
     this.fillRect(left + tail + center, top, width - tail - center, height, colors.tip);
   }
 
-  drawImage(image, x, y, width = image.naturalWidth, height = image.naturalHeight, filter = "none") {
+  drawImage(image, x, y, width = image.naturalWidth, height = image.naturalHeight, filter = "none", opacity = 1) {
     // Canvas source-over compositing preserves PNG/WebP alpha automatically.
     const ctx = this.context;
-    if (filter === "none") {
+    if (filter === "none" && opacity === 1) {
       ctx.drawImage(image, x, y, width, height);
       return;
     }
     ctx.save();
     try {
-      ctx.filter = filter;
+      if (filter !== "none") ctx.filter = filter;
+      ctx.globalAlpha *= opacity;
       ctx.drawImage(image, x, y, width, height);
     } finally {
       ctx.restore();

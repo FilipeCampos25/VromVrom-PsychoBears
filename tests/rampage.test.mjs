@@ -143,7 +143,7 @@ test("scene applies the current speed from base values and snapshots damage for 
   assert.equal(scene.player.speedY, playerConfig.speedY);
 });
 
-test("new and repeated contacts leave Rampage, score and kills untouched", () => {
+test("only new vulnerable contacts penalize Rampage, with score and kills untouched", () => {
   const { scene } = setup();
   const enemy = scene.enemies.create();
   enemy.speed = 0;
@@ -153,15 +153,22 @@ test("new and repeated contacts leave Rampage, score and kills untouched", () =>
   scene.rampage.points = 250;
   scene.update(.01);
   assert.equal(scene.collisions.contacts.has(enemy), true);
-  assert.equal(scene.rampage.points, 250);
+  assert.equal(scene.rampage.points, 175);
   scene.update(.01);
-  assert.equal(scene.rampage.points, 250);
+  assert.equal(scene.rampage.points, 175);
   enemy.transform.x += 600;
   scene.update(.01);
   enemy.transform.x = contactX;
   scene.update(.01);
-  scene.update(10);
-  assert.equal(scene.rampage.points, 250);
+  scene.update(1.5);
+  assert.equal(scene.lives, 2);
+  assert.equal(scene.rampage.points, 175);
+  enemy.transform.x += 600;
+  scene.update(0);
+  enemy.transform.x = contactX;
+  scene.update(0);
+  assert.equal(scene.lives, 1);
+  assert.equal(scene.rampage.points, 100);
   assert.equal(scene.waves.score, 0);
   assert.equal(scene.waves.kills, 0);
   assert.equal(enemy.hp, enemy.maxHP);
@@ -170,7 +177,7 @@ test("new and repeated contacts leave Rampage, score and kills untouched", () =>
 test("wave changes keep Rampage and the decay clock, while a new match resets both", () => {
   const { scene } = setup();
   scene.rampage.config = decayConfig;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < scene.waves.definition.requiredKills; i++) {
     const enemy = scene.enemies.create();
     enemy.takeDamage(enemy.maxHP);
     scene.waves.recordKill(enemy);

@@ -8,10 +8,10 @@ import { RampageSystem } from "../src/systems/RampageSystem.js";
 import { WaveSystem } from "../src/systems/WaveSystem.js";
 
 const expectedWaves = [
-  [10, 2.50, [100, 0, 0]], [12, 2.30, [75, 25, 0]], [14, 2.10, [50, 50, 0]],
-  [16, 1.90, [40, 40, 20]], [18, 1.70, [30, 50, 20]], [20, 1.50, [15, 50, 35]],
-  [22, 1.30, [15, 35, 50]], [24, 1.15, [15, 15, 70]], [26, 1.00, [10, 10, 80]],
-  [30, 0.90, [0, 0, 100]],
+  [7, 1.80, [100, 0, 0]], [9, 1.70, [75, 25, 0]], [9, 1.60, [50, 50, 0]],
+  [10, 1.50, [40, 40, 20]], [10, 1.42, [30, 50, 20]], [10, 1.35, [15, 50, 35]],
+  [11, 1.25, [15, 35, 50]], [11, 1.15, [15, 15, 70]], [12, 1.08, [10, 10, 80]],
+  [13, 1.00, [0, 0, 100]],
 ];
 const expectedPaces = [1, 1, 1.03, 1.03, 1.03, 1.06, 1.06, 1.06, 1.09, 1.09];
 const assets = { getImage: (id) => ({ id, naturalWidth: 353, naturalHeight: 165 }) };
@@ -49,8 +49,8 @@ test("all ten spawn distributions and effective tier stats match the balance tab
       const tier = enemy.tier - 1;
       counts[tier]++;
       const boosted = index >= 8;
-      assert.equal(enemy.hp, [250, 350, 500][tier] * (boosted ? 1.2 : 1));
-      const expectedSpeed = [1, 1.15, 1.3][tier] * (boosted ? 1.15 : 1) * expectedPaces[index];
+      assert.equal(enemy.hp, [250, 350, 500][tier] * (boosted ? 1.08 : 1));
+      const expectedSpeed = [1, 1.15, 1.3][tier] * expectedPaces[index];
       assert.ok(Math.abs(enemy.speed / 900 - expectedSpeed) < 1e-10);
       assert.equal(enemy.baseScore, [100, 200, 300][tier]);
       assert.equal(enemy.animator.frames[0].id, `enemy-${enemy.tier}-1`);
@@ -135,7 +135,7 @@ test("each wave gates spawning and progression by its own elapsed interval and k
     assert.equal(completion.length, 0);
   }
   assert.equal(waves.banner, "BOSS FIGHT");
-  const summary = { wave: 10, kills: 31, score: waves.score, rampagePoints: rampage.points };
+  const summary = { wave: 10, kills: 14, score: waves.score, rampagePoints: rampage.points };
   scene.update(1.99);
   assert.equal(waves.banner, "BOSS FIGHT");
   assert.equal(completion.length, 0);
@@ -157,12 +157,12 @@ test("logging follows transitions and multiplier changes without emitting on qui
   const { player, combat, viewport } = setup();
   const enemies = new EnemySystem(assets, player.bounds, player, combat.config, waves, viewport);
   waves.updateTransition(2, 0);
-  for (let i = 0; i < 10; i++) kill({ waves, enemies });
+  for (let i = 0; i < waves.definition.requiredKills; i++) kill({ waves, enemies });
   waves.updateTransition(0, 0);
   const events = logs.map(([event]) => event);
-  assert.equal(events.filter((event) => event === "enemy-spawned").length, 10);
-  assert.equal(events.filter((event) => event === "elimination").length, 10);
-  assert.equal(events.filter((event) => event === "rampage-multiplier").length, 2);
+  assert.equal(events.filter((event) => event === "enemy-spawned").length, 7);
+  assert.equal(events.filter((event) => event === "elimination").length, 7);
+  assert.equal(events.filter((event) => event === "rampage-multiplier").length, 1);
   assert.deepEqual(events.slice(-2), ["wave-completed", "transition"]);
   enemies.update(0.5);
   rampage.update(0.5);

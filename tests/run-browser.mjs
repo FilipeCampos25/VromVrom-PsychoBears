@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
 const prefix = "/VromVrom-PsychoBears";
-const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+const mime = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".ttf": "font/ttf", ".css": "text/css", ".png": "image/png" };
 let breakRoad = false;
 const server = createServer(async (req, res) => {
   try {
@@ -80,10 +80,27 @@ try {
   for (const [width, height] of [[1280, 800], [390, 844], [900, 320]]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-    await send("Page.navigate", { url: `${origin}${prefix}/tests/browser.html` });
+    await send("Page.navigate", { url: `${origin}${prefix}/tests/browser.html?capture` });
+    await waitFor("document.documentElement.dataset.snapshot === 'opening' || document.documentElement.dataset.result");
+    const opening = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(root, ".tmp", "opening-" + width + ".png"), Buffer.from(opening.data, "base64"));
+    await evaluate("window.nextCapture?.()");
+    await waitFor("document.documentElement.dataset.snapshot === 'audio' || document.documentElement.dataset.result");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "j", code: "KeyJ" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "j", code: "KeyJ" });
+    await evaluate("window.nextCapture?.()");
+    const capture = async (name) => {
+      await waitFor("document.documentElement.dataset.result || document.documentElement.dataset.snapshot === '" + name + "'");
+      if (await evaluate("!!document.documentElement.dataset.result")) return;
+      const screenshot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(root, ".tmp", name + "-" + width + ".png"), Buffer.from(screenshot.data, "base64"));
+      await evaluate("window.nextCapture()");
+    };
+    for (const name of ["boss", "victory", "pause"]) await capture(name);
     await waitFor("Boolean(document.documentElement.dataset.result)");
     const result = await evaluate("({status:document.documentElement.dataset.result, text:document.querySelector('#results').textContent})");
     assert.equal(result.status, "pass", result.text);
+    console.log("Measured FPS:", await evaluate("document.documentElement.dataset.fps"));
     const gallery = await evaluate("document.querySelector('#direction-gallery').toDataURL().split(',')[1]");
     await writeFile(join(root, ".tmp", "directions.png"), Buffer.from(gallery, "base64"));
     const roadGallery = await evaluate("document.querySelector('#road-gallery').toDataURL().split(',')[1]");
@@ -93,20 +110,80 @@ try {
       await writeFile(join(root, ".tmp", "enemies.png"), Buffer.from(enemies, "base64"));
     }
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 34);
-    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 34 image requests.`);
+    assert.equal(imageRequests.length, 35);
+    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 35 image requests.`);
   }
   for (const base of ["", prefix]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${origin}${base}/` });
-    await waitFor("document.querySelector('.rampage-hud:not([hidden])') && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 34");
+    await waitFor("document.activeElement.matches('.start')");
+    await evaluate("document.fonts.ready.then(()=>true)");
+    const sizes = [[320, 568], [390, 844], [900, 320], [1366, 768], [1920, 1080], [2560, 1080], [1280, 800]];
+    const checkTV = async (width, height) => {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      const view = await evaluate(`(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const frame = box(".tv-set"), screen = box("#game-canvas");
+        const visible = box(document.querySelector(".main-menu").hidden ? ".game-stage" : ".start");
+        return {
+          width: screen.width, height: screen.height, x: screen.x, y: screen.y,
+          fits: box(".tv-trim").bottom <= innerHeight + .1 && screen.x > 0 && screen.y > 0 &&
+            document.documentElement.scrollWidth === innerWidth && document.documentElement.scrollHeight === innerHeight,
+          aligned: [visible, frame].every(r => ["width", "height", "x", "y"].every(k => Math.abs(r[k] - screen[k]) < .05))
+        };
+      })()`);
+      assert.ok(view.fits && view.aligned, JSON.stringify({ width, height, view }));
+      assert.ok(Math.abs(view.width / view.height - 16 / 9) < .001);
+      assert.ok(Math.abs(view.x * 2 + view.width - width) < .1 && Math.abs(view.y * 2 + view.height - height) < .1);
+      assert.ok(view.width <= 1536 && view.height <= 864);
+      if (width >= 1920 && height >= 1080) assert.deepEqual([view.width, view.height], [1536, 864]);
+    };
+    for (const size of sizes) await checkTV(...size);
+    const readFX = () => evaluate("document.querySelector('.title-fx').toDataURL()");
+    const checkMotion = async value => {
+      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
+      await delay(180);
+      const before = await readFX();
+      await delay(260);
+      const changed = before !== await readFX();
+      assert.equal(changed, value === "no-preference", "Title animation follows reduced-motion");
+    };
+    await checkMotion("reduce");
+    await checkMotion("no-preference");
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.start img')).imageRendering"), "pixelated");
+    await evaluate("document.querySelector('.help').click()");
+    const guideFX = await readFX();
+    await delay(200);
+    assert.equal(await readFX(), guideFX, "Instructions pause the title effects");
+    await evaluate("document.querySelector('.instructions button').click()");
+    if (base) {
+      await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      await delay(100);
+      const mobile = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(root, ".tmp", "title-mobile.png"), Buffer.from(mobile.data, "base64"));
+      await checkTV(1280, 800);
+    }
+    console.log("TV and title tested in seven sizes, motion and reduced-motion passed.");
+    const title = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(root, ".tmp", "title.png"), Buffer.from(title.data, "base64"));
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : "" });
+    }
+    await waitFor("document.querySelector('.rampage-hud:not([hidden])') && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 35");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", code: "KeyM", key: "m" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyM", key: "m" });
+    assert.equal(await evaluate("document.querySelector('.title-tools button:last-child').getAttribute('aria-pressed')"), "false");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", code: "KeyM", key: "m" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyM", key: "m" });
+    assert.equal(await evaluate("document.querySelector('.title-tools button:last-child').getAttribute('aria-pressed')"), "true");
+    assert.ok(await evaluate("document.fonts.check('18px Pixelify')"));
     await delay(500);
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
     assert.notEqual(await evaluate("document.querySelector('canvas').toDataURL()"), first, "Actual bootstrap animates");
-    for (const [width, height] of [[390, 844], [900, 320], [1280, 800]]) {
-      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    for (const [width, height] of sizes) {
+      await checkTV(width, height);
       const geometry = await evaluate("(()=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect();return {w:c.width,h:c.height,ratio:r.width/r.height,x:r.x,y:r.y,right:r.right,bottom:r.bottom,centerX:r.x+r.width/2,centerY:r.y+r.height/2}})()");
       assert.equal(geometry.w, 1920); assert.equal(geometry.h, 1080);
       assert.ok(Math.abs(geometry.ratio - 16 / 9) < 0.01);
@@ -135,7 +212,26 @@ try {
     await writeFile(join(root, ".tmp", base ? "shooting-prefix.png" : "shooting.png"), Buffer.from(shooting.data, "base64"));
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space" });
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 34, "No image requests during animation or resize");
+    await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+    const touch = (type, touchPoints) => send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", [{ x: 310, y: 370, id: 1 }]);
+    await touch("touchMove", [{ x: 310, y: 460, id: 1 }]);
+    await delay(300);
+    const turbo = await evaluate("(()=>{const r=document.querySelector('.turbo').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+    await touch("touchStart", [{ x: 310, y: 460, id: 1 }, { ...turbo, id: 2 }]);
+    await waitFor("document.querySelector('.turbo').textContent !== 'TURBO'");
+    await touch("touchEnd", []);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    const escape = async () => {
+      for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape" });
+    };
+    await escape();
+    await waitFor("!document.querySelector('.game-paused').hidden");
+    await escape();
+    await waitFor("document.querySelector('.game-paused').hidden");
+    console.log("Keyboard, mute, multi-touch turbo and pause passed.");
+    assert.equal(failures.length, 0, JSON.stringify(failures));
+    assert.equal(imageRequests.length, 35, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
   }
   breakRoad = true;

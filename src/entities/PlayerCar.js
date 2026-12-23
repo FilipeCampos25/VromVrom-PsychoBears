@@ -60,9 +60,24 @@ export class PlayerCar {
     const dy = Number(input.isDown("moveDown")) - Number(input.isDown("moveUp"));
     const length = Math.hypot(dx, dy) || 1;
     const oldX = this.x, oldY = this.y;
-    this.transform.x += dx / length * this.speedX * speedMultiplier * deltaTime;
-    this.transform.y += dy / length * this.speedY * speedMultiplier * deltaTime;
+    const p = input.pointer;
+    if (p) {
+      // Relative drag avoids covering the car. Keep the same speed limit as keys.
+      const distance = Math.hypot(p.dx, p.dy);
+      const fraction = Math.min(1, this.speedX * speedMultiplier * deltaTime / (distance || 1));
+      this.transform.x += p.dx * fraction;
+      this.transform.y += p.dy * fraction;
+      p.dx *= 1 - fraction;
+      p.dy *= 1 - fraction;
+    } else {
+      this.transform.x += dx / length * this.speedX * speedMultiplier * deltaTime;
+      this.transform.y += dy / length * this.speedY * speedMultiplier * deltaTime;
+    }
+    const requestedX = this.x, requestedY = this.y;
     this.hitbox.constrain(this.bounds);
+    // Discard overscroll so reversing at a road edge takes effect immediately.
+    if (p && requestedX !== this.x) p.dx = 0;
+    if (p && requestedY !== this.y) p.dy = 0;
     this.horizontalDisplacement = this.x - oldX;
     this.updateWheels(deltaTime);
     this.verticalDisplacement = this.y - oldY;
@@ -98,10 +113,10 @@ export class PlayerCar {
     // elapsed * baseFPS is our single fractional wheel phase; AnimationSystem wraps it.
     this.animationSystem.update(this.animator, framesAdvanced / config.baseFPS);
   }
-  render(renderer) {
+  render(renderer, opacity = 1) {
     const { x, y } = this.localToScreen(0, 0);
     const { width, height } = this.visual;
-    renderer.drawImage(this.animator.currentFrame, x, y, width, height);
-    renderer.drawImage(this.layers.jester[this.visualDirection][this.jesterState], x, y, width, height);
+    renderer.drawImage(this.animator.currentFrame, x, y, width, height, "none", opacity);
+    renderer.drawImage(this.layers.jester[this.visualDirection][this.jesterState], x, y, width, height, "none", opacity);
   }
 }

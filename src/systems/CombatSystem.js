@@ -10,6 +10,7 @@ export class CombatSystem {
     this.player = player; this.config = config; this.bullets = [];
     this.rampage = rampage;
     this.elapsed = Infinity; this.untilNext = 0; this.held = false;
+    this.stopped = false;
     player.jesterState = config.animation.idleFrame; player.shootingState = "idle";
   }
   getSpawnPoint() {
@@ -18,22 +19,27 @@ export class CombatSystem {
       this.config.spawn.offsetY + (offset?.y ?? 0));
   }
   spawn(age = 0) {
+    if (this.stopped) return;
     const { x, y } = this.getSpawnPoint();
     const damage = this.config.bulletDamage + (this.rampage?.level.bonusDamage ?? 0);
     const bullet = new Bullet(x, y, this.config.bullet, damage);
     bullet.update(age);
     this.bullets.push(bullet);
+    this.onShot?.();
   }
   update(deltaTime, input, width, height, enemies = [], waves = null) {
+    if (this.stopped) return;
     for (const bullet of this.bullets) bullet.update(deltaTime);
     if (this.clearVersion !== input.clearVersion) {
       this.elapsed = Infinity; this.held = false;
       this.clearVersion = input.clearVersion;
     }
     const held = input.isDown("shoot");
+    const { interval, rampageInterval } = this.config.shooting;
+    const cadence = this.rampage?.level.multiplier === 5 && rampageInterval > 0 ? rampageInterval : interval;
     if (input.wasPressed("shoot")) {
       // Do not consume this frame's delta: even a down/up between frames is visible.
-      this.elapsed = 0; this.untilNext = this.config.shooting.interval;
+      this.elapsed = 0; this.untilNext = cadence;
       this.spawn();
     } else {
       this.elapsed += deltaTime;
@@ -41,7 +47,7 @@ export class CombatSystem {
         this.untilNext -= deltaTime;
         while (this.untilNext <= 1e-10) {
           this.spawn(Math.max(0, -this.untilNext));
-          this.untilNext += this.config.shooting.interval;
+          this.untilNext += cadence;
         }
       }
     }
@@ -54,6 +60,7 @@ export class CombatSystem {
     this.bullets.length = count;
   }
   resolveHits(enemies, waves, width) {
+    if (this.stopped) return;
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;
       let first = null, firstTime = Infinity;
@@ -78,11 +85,16 @@ export class CombatSystem {
       }
       if (first) {
         bullet.active = false;
-        if (first.takeDamage(bullet.damage ?? this.config.bulletDamage)) {
-          waves?.recordKill(first);
-        }
+        const killed = first.takeDamage(bullet.damage ?? this.config.bulletDamage);
+        if (killed) waves?.recordKill(first);
+        this.onImpact?.(first, killed, bullet.y);
       }
     }
   }
+  stop() {
+    this.stopped = true;
+    this.held = false;
+  }
+
   render(renderer) { for (const bullet of this.bullets) bullet.render(renderer); }
 }
