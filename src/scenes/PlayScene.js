@@ -1,3 +1,4 @@
+import { NightRide } from "../world/NightRide.js";
 import { Boss } from "../entities/Boss.js";
 import { Turbo } from "../systems/Turbo.js";
 import { Pickup } from "../entities/Pickup.js";
@@ -36,6 +37,7 @@ export class PlayScene {
     this.turbo = new Turbo();
     this.pickup = null;
     this.fx = new RoadEffects();
+    this.night = new NightRide();
     this.paused = false;
     this.result = null;
     this.lives = Math.min(this.survival.initialLives, this.survival.maxLives);
@@ -126,6 +128,7 @@ export class PlayScene {
     }
     if (this.paused) return;
     this.fx.update(deltaTime);
+    this.night.update(deltaTime, this.waves.announcedWave, this.finale > 0);
     if (this.finale) {
       this.environment.update(deltaTime);
       this.player.updateWheels(deltaTime);
@@ -204,6 +207,7 @@ export class PlayScene {
 
   render(renderer) {
     this.environment.renderBehindEntities(renderer);
+    this.night.render(renderer);
     const entities = [this.player, ...this.enemies.enemies];
     if (this.boss?.active) {
       this.boss.drawWarning(renderer);
@@ -211,6 +215,7 @@ export class PlayScene {
     }
     entities.sort((a, b) => (a.y + a.visual.height) - (b.y + b.visual.height));
     for (const entity of entities) {
+      renderer.drawShadow?.(entity);
       if (entity === this.player) this.player.render(renderer, this.playerOpacity);
       else entity.render(renderer);
     }

@@ -26,7 +26,7 @@ export class Boss {
     this.hp = this.maxHP = 10800;
     this.active = true;
     this.onWarning = onWarning;
-    this.age = this.cycle = this.flash = this.speed = this.stepDuration = 0;
+    this.age = this.cycle = this.speed = this.stepDuration = 0;
     this.buttons = [];
     this.begin("enter", .8);
   }
@@ -41,14 +41,12 @@ export class Boss {
   takeDamage(amount) {
     if (!this.active) return false;
     this.hp = Math.max(0, this.hp - amount);
-    this.flash = .065;
     this.active = this.hp > 0;
     return !this.active;
   }
 
   update(dt, player) {
     this.age += dt;
-    this.flash = Math.max(0, this.flash - dt);
     this.stepDuration = dt;
     const oldX = this.x;
     for (const button of this.buttons) button.x -= dt * button.speed;

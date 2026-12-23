@@ -151,6 +151,8 @@ export class Game {
   }
 
   render() {
+    // The title lives entirely in the DOM.
+    if (this.scenes.currentName === "menu" && !this.config.debug) return;
     this.renderer.beginFrame();
     this.scenes.render(this.renderer);
     renderDebug(this);

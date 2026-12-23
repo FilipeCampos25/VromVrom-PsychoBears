@@ -95,8 +95,14 @@ export class HUD {
       this.count.textContent = label;
       this.objective.style.setProperty("--progress", boss ? boss.hp / boss.maxHP : Math.min(1, kills / goal || 0));
     }
-    const tip = waves.banner && (wave > 10 ? "Rei Retalho" : wave === 1 ? "WASD para dirigir   •   Espaço para atirar" :
-      wave === 2 ? "Shift para atropelar com o turbo" : wave % 2 ? "Pegue o coração!" : "");
+    const touch = this.touch ??= window.matchMedia("(pointer: coarse)").matches;
+    const tip = waves.banner && [
+      "", touch ? "Arraste para dirigir e atirar" : "WASD para dirigir   •   Espaço para atirar",
+      touch ? "Toque no turbo para atropelar" : "Shift para atropelar com o turbo",
+      "Pegue o coração!", "Meia-noite na avenida", "Vida cheia? O coração vale 750 pontos",
+      "Os ursos perderam a linha", "Frente fria", "Quase lá. Pé embaixo!",
+      "Última saída antes do castelo", "A guarda real", "Rei Retalho   •   Desvie das faixas vermelhas",
+    ][wave];
     if (this.tip.textContent !== tip) this.tip.textContent = tip;
     const cooldown = Math.ceil(turbo.cooldown * 10);
     if (cooldown !== this.cooldown) {

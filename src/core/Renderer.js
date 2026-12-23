@@ -52,6 +52,13 @@ export class Renderer {
     this.context.restore();
   }
 
+  drawShadow(entity) {
+    const { width, height } = entity.visual;
+    const x = entity.x + width / 2, y = entity.y + height - 10;
+    this.fillRect(x - width * .38, y - 5, width * .76, 12, "#0a051088");
+    this.fillRect(x - width * .28, y + 7, width * .56, 5, "#0a051077");
+  }
+
   drawBullet(x, y, { length, thickness, colors }) {
     // Integer adjacent rectangles: one shared drawing routine, no graphic allocations.
     const left = Math.round(x), top = Math.round(y - thickness / 2);
