@@ -155,6 +155,7 @@ test("death locks the result exactly once and restart replaces all gameplay stat
   const survivor = enemies.create();
   survivor.speed = 0;
   // Isolate the scripted damage sequence from time-based random contacts.
+  enemies.update(0); // Synchronize the new wave before overriding its timer.
   enemies.spawn.remaining = 10;
   scene.takeDamage();
   scene.update(1.5);
