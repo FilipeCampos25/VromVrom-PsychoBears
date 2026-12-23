@@ -1,1 +1,49 @@
-/* Reserved for future components presentation. */
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  padding: 8px;
+  background: #160d14b8;
+  color: #ffe6c3;
+  font: 600 clamp(0.75rem, 1.5vw, 1rem) / 1.25 monospace;
+  text-align: center;
+}
+
+.game-overlay[hidden] { display: none; }
+
+.game-overlay-panel {
+  width: min(100%, 27rem);
+  padding: clamp(8px, 2vw, 24px);
+  border: 2px solid #d58660;
+  background: #25151e;
+  box-shadow: 0 4px 0 #100910;
+}
+
+.game-overlay h1 {
+  margin: 0;
+  color: #ffdcaa;
+  font: 900 clamp(1.25rem, 4vw, 2.75rem) / 1 monospace;
+}
+
+.game-overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.game-overlay button {
+  min-height: 34px;
+  padding: 0.35em 0.65em;
+  border: 2px solid #d58660;
+  background: #39212d;
+  color: #ffe6c3;
+  font: inherit;
+  cursor: pointer;
+}
+
+.game-overlay button:hover { background: #603041; }
+.game-overlay button:focus-visible { outline: 2px solid #ffe6c3; outline-offset: 2px; }

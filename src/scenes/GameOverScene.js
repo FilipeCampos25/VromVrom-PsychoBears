@@ -1,2 +1,40 @@
-/** Future end-of-run scene using HTML and CSS. */
-export class GameOverScene {}
+/** Displays the result over the frozen match. */
+export class GameOverScene {
+  constructor(stage, { onRestart, onMenu }) {
+    this.root = stage.ownerDocument.createElement("section");
+    this.root.className = "game-overlay game-over";
+    this.root.hidden = true;
+    this.root.setAttribute("aria-labelledby", "game-over-title");
+    this.root.innerHTML = `
+      <div class="game-overlay-panel">
+        <h1 id="game-over-title">GAME OVER</h1>
+        <dl class="game-over-stats">
+          <div><dt>Pontuação final</dt><dd data-stat="score"></dd></div>
+          <div><dt>Wave alcançada</dt><dd data-stat="wave"></dd></div>
+          <div><dt>Inimigos eliminados</dt><dd data-stat="totalKills"></dd></div>
+          <div><dt>Maior Rampage</dt><dd data-stat="highestMultiplier"></dd></div>
+        </dl>
+        <div class="game-overlay-actions">
+          <button type="button" data-action="restart">Reiniciar</button>
+          <button type="button" data-action="menu">Menu principal</button>
+        </div>
+      </div>
+    `;
+    this.stats = this.root.querySelectorAll("[data-stat]");
+    this.restartButton = this.root.querySelector('[data-action="restart"]');
+    this.restartButton.addEventListener("click", onRestart);
+    this.root.querySelector('[data-action="menu"]').addEventListener("click", onMenu);
+    stage.append(this.root);
+  }
+
+  show(result) {
+    for (const stat of this.stats) {
+      const key = stat.dataset.stat;
+      stat.textContent = key === "highestMultiplier" ? `${result[key]}×` : result[key];
+    }
+    this.root.hidden = false;
+    this.restartButton.focus();
+  }
+
+  hide() { this.root.hidden = true; }
+}

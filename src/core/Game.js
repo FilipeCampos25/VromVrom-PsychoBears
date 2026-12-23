@@ -6,6 +6,8 @@ import { SceneManager } from "./SceneManager.js";
 import { AssetManager } from "./AssetManager.js";
 import { BootScene } from "../scenes/BootScene.js";
 import { PlayScene } from "../scenes/PlayScene.js";
+import { GameOverScene } from "../scenes/GameOverScene.js";
+import { MenuScene } from "../scenes/MenuScene.js";
 import { environmentConfig } from "../config/environmentConfig.js";
 import { playerConfig } from "../config/playerConfig.js";
 import { enemyConfig } from "../config/enemyConfig.js";
@@ -64,10 +66,31 @@ export class Game {
       this.render();
       await boot.load();
       if (this.destroyed) throw new Error("Game destroyed during initialization.");
-      this.hud = new HUD(this.renderer.canvas, this.assets);
-      this.scenes.register("play", new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas, this.hud, {
+      const canvas = this.renderer.canvas;
+      canvas.tabIndex = -1;
+      this.hud = new HUD(canvas, this.assets);
+      const gameOver = new GameOverScene(this.hud.stage, {
+        onRestart: () => {
+          play.restart();
+          this.input.setEnabled(this.loop.running);
+          canvas.focus({ preventScroll: true });
+        },
+        onMenu: () => this.scenes.change("menu"),
+      });
+      const play = new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas, this.hud, {
+        survival: { ...gameConfig.player, ...this.config.player },
+        gameOver,
         waveDebug: this.config.waveDebug,
-        onWavesComplete: (detail) => this.renderer.canvas.dispatchEvent(new CustomEvent("wavescomplete", { detail })),
+        onWavesComplete: (detail) => canvas.dispatchEvent(new CustomEvent("wavescomplete", { detail })),
+        onPlayerDeath: (detail) => {
+          this.input.setEnabled(false);
+          canvas.dispatchEvent(new CustomEvent("playerdeath", { detail }));
+        },
+      });
+      this.scenes.register("play", play);
+      this.scenes.register("menu", new MenuScene(this.hud.stage, () => {
+        this.scenes.change("play");
+        canvas.focus({ preventScroll: true });
       }));
       this.scenes.change("play");
       this.initialized = true;

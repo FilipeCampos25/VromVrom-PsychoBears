@@ -365,6 +365,77 @@ try {
   scene.restart();
   check(scene.rampage.points === 0 && hud.dataset.level === "1" && fill.style.getPropertyValue("--rampage-fill") === "0",
     "Reiniciar também limpa imediatamente o HUD da Rampage");
+
+  const hearts = [...document.querySelectorAll(".life-heart")];
+  const visibleHearts = () => hearts.filter(heart => heart.hasAttribute("data-filled")).length;
+  const heartBounds = () => JSON.stringify(hearts.map(heart => heart.getBoundingClientRect().toJSON()));
+  const initialHeartBounds = heartBounds();
+  check(hearts.length === 3 && visibleHearts() === 3, "HUD inicia com três corações");
+  const overlay = document.querySelector(".game-over");
+  const menu = document.querySelector(".main-menu");
+  const deathResults = [];
+  canvas.addEventListener("playerdeath", ({ detail }) => deathResults.push(detail));
+  game.start();
+  game.update(2);
+  const firstContact = scene.enemies.create();
+  firstContact.speed = 0;
+  firstContact.transform.x = scene.player.hitbox.x - firstContact.config.hitbox.offsetX;
+  firstContact.transform.y = scene.player.hitbox.y - firstContact.config.hitbox.offsetY;
+  game.update(0);
+  check(visibleHearts() === 2 && heartBounds() === initialHeartBounds &&
+    getComputedStyle(hearts[2], "::before").animationName === "heart-lost",
+  "Contato escurece e anima somente o coração perdido sem mudar sua posição");
+  game.update(.125);
+  const blinkDraws = [];
+  scene.player.render({ drawImage: (...args) => blinkDraws.push(args) }, scene.playerOpacity);
+  check(blinkDraws.every(args => args[6] > 0 && args[6] < 1 && args[6] === blinkDraws[0][6]),
+    "Carro e personagem piscam juntos durante a invulnerabilidade");
+  filtered.context.clearRect(0, 0, 2, 1);
+  filtered.drawImage(swatch, 0, 0, 1, 1, "none", 0.5);
+  filtered.drawImage(swatch, 1, 0, 1, 1);
+  const blinkPixels = filtered.context.getImageData(0, 0, 2, 1).data;
+  check(blinkPixels[3] === 128 && blinkPixels[7] === 255, "Opacidade do jogador não afeta desenhos posteriores");
+
+  const finishMatch = () => {
+    const lives = scene.lives;
+    for (let i = 0; i < lives; i++) {
+      game.update(scene.invulnerabilityRemaining);
+      scene.takeDamage();
+    }
+  };
+  finishMatch();
+  check(visibleHearts() === 0 && !overlay.hidden && overlay.querySelector("h1").textContent === "GAME OVER" &&
+    overlay.querySelector('[data-stat="score"]').textContent === "0" &&
+    overlay.querySelector('[data-stat="wave"]').textContent === "1" &&
+    overlay.querySelector('[data-stat="totalKills"]').textContent === "0" &&
+    overlay.querySelector('[data-stat="highestMultiplier"]').textContent === "1×",
+  "Game Over mostra os quatro valores finais");
+  const overlayBounds = overlay.getBoundingClientRect();
+  const restart = overlay.querySelector('[data-action="restart"]');
+  const menuButton = overlay.querySelector('[data-action="menu"]');
+  check([restart, menuButton].every(button => {
+    const box = button.getBoundingClientRect();
+    return box.top >= overlayBounds.top && box.bottom <= overlayBounds.bottom;
+  }), "As duas ações do Game Over cabem na área de jogo");
+  scene.takeDamage();
+  const endKey = new KeyboardEvent("keydown", { code: "Space", bubbles: true, cancelable: true });
+  canvas.dispatchEvent(endKey);
+  check(deathResults.length === 1 && !game.input.enabled && !endKey.defaultPrevented &&
+    document.activeElement === restart, "Game Over dispara uma vez, bloqueia disparos e foca Reiniciar");
+  const generation = game.loop.generation;
+  restart.click();
+  check(overlay.hidden && visibleHearts() === 3 && hearts.every(heart => !heart.hasAttribute("data-lost")) &&
+    game.loop.generation === generation && game.input.enabled && document.activeElement === canvas,
+  "Reiniciar repõe corações e controles no mesmo loop");
+  finishMatch();
+  menuButton.click();
+  check(deathResults.length === 2 && overlay.hidden && !menu.hidden && hud.hidden &&
+    game.scenes.currentName === "menu" && !game.input.enabled, "Menu principal descarta a partida encerrada");
+  menu.querySelector("button").click();
+  check(menu.hidden && !hud.hidden && visibleHearts() === 3 && game.scenes.currentName === "play" &&
+    game.loop.generation === generation && game.input.enabled && !scene.result && scene.waves.currentWave === 1,
+  "Jogar no menu inicia uma partida limpa com o mesmo loop");
+  game.stop();
   check(performance.getEntriesByType("resource").filter(r => r.initiatorType === "img").length === requestsBefore, "Enemy animation and waves issue no new image requests");
   game.destroy(); game.destroy();
   check(!game.input.attached && game.scenes.current === null, "Destruição remove listeners e cena");

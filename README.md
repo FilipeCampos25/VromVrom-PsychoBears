@@ -93,9 +93,17 @@ Edite `enemyTiers` em `src/config/enemyConfig.js` para ajustar os atributos base
 
 Cada Tier reutiliza um dos pares de sprites existentes. `visual.frames` lista os quadros e alimenta o manifesto de pré-carregamento. `visual.filter` aceita expressões de filtro CSS como `grayscale(1)` e tem valor inicial `none`. O Canvas aplica o filtro somente durante o desenho do Bear. O suporte à propriedade `CanvasRenderingContext2D.filter` depende do navegador.
 
-Uma eliminação aplica o multiplicador de Rampage vigente à pontuação base e, em seguida, adiciona à barra a recompensa fixa do tier. A barra enche aos 550 pontos e os multiplicadores sobem aos 110, 220, 330 e 440. Colisões mantêm a barra intacta. O decaimento por tempo fica desativado em `src/config/rampageConfig.js`.
+Uma eliminação aplica o multiplicador de Rampage vigente à pontuação base e, em seguida, adiciona à barra a recompensa fixa do tier. A barra enche aos 550 pontos e os multiplicadores sobem aos 110, 220, 330 e 440. Cada dano válido desconta `damagePenalty` (75 pontos), com piso em zero. O decaimento por tempo fica desativado em `src/config/rampageConfig.js`.
 
 Os retratos de `Rampagem_face` seguem a porcentagem da barra. O retrato 1 aparece abaixo de 40%, o 2 começa em 40%, o 3 começa em 70% e o 4 aparece somente em 100%.
+
+## Vidas e Game Over
+
+Cada partida começa com três vidas. O início de um contato com um Bear custa uma vida quando o jogador está vulnerável. Após um dano não letal, carro e personagem piscam durante 1,5 s de jogo. O aviso de wave mantém as vidas restantes e o relógio de invulnerabilidade em andamento. A pausa suspende esse relógio.
+
+`src/config/gameConfig.js` define `initialLives`, `maxLives`, `invulnerabilityDuration`, `blinkFrequency` e `blinkMinOpacity` em `player`. Os corações do HUD aceitam sprites PNG através das variáveis `--heart-filled-background`, `--heart-empty-background` e `--heart-clip` em `css/hud.css`.
+
+Ao perder a última vida, a partida congela e o Game Over mostra pontuação, wave, eliminações acumuladas e maior multiplicador de Rampage. O Canvas emite `playerdeath` uma vez por partida, com o resultado imutável em `event.detail`. O evento serve de ponto de integração para a futura animação de morte. A página abre diretamente na partida, e o menu principal fica acessível pelo Game Over.
 
 ## Waves
 

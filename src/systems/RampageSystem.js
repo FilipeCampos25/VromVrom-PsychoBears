@@ -6,6 +6,8 @@ export class RampageSystem {
     this.log = log;
     this.points = 0;
     this.timeUntilDecay = config.decayDelay;
+    this.highestMultiplier = this.level.multiplier;
+    this.stopped = false;
   }
 
   get level() {
@@ -21,16 +23,27 @@ export class RampageSystem {
   }
 
   recordKill(tier) {
+    if (this.stopped) return;
     const previous = this.log && this.level.multiplier;
     const { killPoints, defaultTier, maxPoints, decayDelay } = this.config;
     const gain = Object.hasOwn(killPoints, tier) ? killPoints[tier] : killPoints[defaultTier];
     this.points = Math.min(maxPoints, this.points + gain);
     this.timeUntilDecay = decayDelay;
+    this.highestMultiplier = Math.max(this.highestMultiplier, this.level.multiplier);
     this.logMultiplierChange(previous, "elimination");
   }
 
+  applyDamagePenalty() {
+    if (this.stopped) return;
+    const previous = this.log && this.level.multiplier;
+    this.points = Math.max(0, this.points - this.config.damagePenalty);
+    this.logMultiplierChange(previous, "damage");
+  }
+
+  stop() { this.stopped = true; }
+
   update(deltaTime) {
-    if (!this.config.decayEnabled) return;
+    if (this.stopped || !this.config.decayEnabled) return;
     const decayTime = Math.max(0, deltaTime - this.timeUntilDecay);
     this.timeUntilDecay = Math.max(0, this.timeUntilDecay - deltaTime);
     if (!decayTime || this.points === 0) return;

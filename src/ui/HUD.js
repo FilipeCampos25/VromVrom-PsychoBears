@@ -40,17 +40,50 @@ export class HUD {
     this.pauseLabel.textContent = "Pausado";
     this.pauseLabel.hidden = true;
 
+    this.livesRoot = document.createElement("div");
+    this.livesRoot.className = "lives-hud";
+    this.livesRoot.hidden = true;
+    this.livesStatus = document.createElement("span");
+    this.livesStatus.className = "lives-status";
+    this.livesStatus.setAttribute("role", "status");
+    this.hearts = [];
+    this.livesRoot.append(this.livesStatus);
+
     canvas.replaceWith(this.stage);
-    this.stage.append(canvas, this.root, this.pauseLabel);
+    this.stage.append(canvas, this.root, this.livesRoot, this.pauseLabel);
   }
 
-  show(rampage, score) {
+  show(rampage, score, lives, maxLives) {
+    if (this.hearts.length !== maxLives) {
+      this.hearts = Array.from({ length: maxLives }, () => {
+        const heart = this.canvas.ownerDocument.createElement("span");
+        heart.className = "life-heart";
+        heart.setAttribute("aria-hidden", "true");
+        return heart;
+      });
+      this.livesRoot.replaceChildren(this.livesStatus, ...this.hearts);
+    }
+    for (const heart of this.hearts) heart.removeAttribute("data-lost");
+    this.currentLives = null;
+    this.updateLives(lives);
     this.track.setAttribute("aria-valuemax", rampage.config.maxPoints);
     this.update(rampage, score, false);
     this.root.hidden = false;
+    this.livesRoot.hidden = false;
   }
 
-  update(rampage, score, paused) {
+  updateLives(lives) {
+    this.hearts.forEach((heart, index) => {
+      heart.toggleAttribute("data-filled", index < lives);
+      if (this.currentLives !== null && index >= lives && index < this.currentLives) {
+        heart.setAttribute("data-lost", "");
+      }
+    });
+    this.livesStatus.textContent = `Vidas: ${lives} de ${this.hearts.length}`;
+    this.currentLives = lives;
+  }
+
+  update(rampage, score, paused, finished = false) {
     const { level, portrait, fill } = rampage;
     if (this.currentLevel !== level) {
       this.multiplier.textContent = level.multiplier;
@@ -77,13 +110,18 @@ export class HUD {
     }
     if (this.paused !== paused) {
       this.pauseLabel.hidden = !paused;
-      this.root.toggleAttribute("data-paused", paused);
+      this.livesRoot.toggleAttribute("data-paused", paused);
       this.paused = paused;
+    }
+    if (this.rampagePaused !== (paused || finished)) {
+      this.rampagePaused = paused || finished;
+      this.root.toggleAttribute("data-paused", this.rampagePaused);
     }
   }
 
   hide() {
     this.root.hidden = true;
+    this.livesRoot.hidden = true;
     this.pauseLabel.hidden = true;
   }
 

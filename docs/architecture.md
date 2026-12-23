@@ -52,7 +52,7 @@ Game aceita ambiente opcional no terceiro argumento. PlayScene recebe InputManag
 
 gameConfig.debug habilita FPS, delta, cena, ações, carregamento, camadas, offsets, posição, velocidade efetiva, tamanho visual, hitbox, limites, quadro do carro e estado da personagem. Limites em ciano, hitbox em amarelo. Desativado, nenhum overlay de debug é desenhado.
 
-Com disparos; sem colisões com entidades, vidas, combustível, áudio, menus ou dependências externas. Campos legados de sobrevivência em gameConfig não são utilizados pelo jogador. Relatório histórico: [ambiente](environment-validation.md); entrega atual: [jogador](player-validation.md).
+O combustível e o áudio permanecem fora do fluxo de partida. Consulte os relatórios históricos de [ambiente](environment-validation.md) e [jogador](player-validation.md).
 
 ## Inimigos, impactos e progress?o
 
@@ -60,4 +60,6 @@ Enemy reutiliza Transform, Hitbox (exclusivamente impactos), Animator e Animatio
 
 PlayScene atualiza ambiente, jogador, inimigos e combate, depois remove alvos inativos/fora da tela. CombatSystem faz varredura relativa horizontal contra ret?ngulos, incluindo o movimento do inimigo, comprimento/espessura do proj?til e o tempo de coexist?ncia quando uma entidade nasce durante o frame. Resolve o primeiro alvo antes de descartar proj?teis fora do viewport; cada proj?til ? consumido uma vez. A geometria n?o restringe nenhum movimento.
 
-WaveSystem guarda score/kills e deriva a onda, limitada a tr?s. A recompensa s? ocorre quando takeDamage retorna uma nova elimina??o. HUD provis?rio pertence ? apresenta??o da cena; detalhes pertencem a utils/debug. restart limpa entrada e recria os sistemas; exit libera refer?ncias. Sem altera??o da composi??o do jogador, estrada, parallax, neve ou rodas.
+WaveSystem guarda pontuação e eliminações por wave e por partida. Ele concede a recompensa após uma nova eliminação confirmada por CombatSystem e controla a progressão entre as dez waves.
+
+CollisionSystem detecta o início de cada sobreposição e PlayScene valida dano, vidas e invulnerabilidade. A perda da última vida encerra os sistemas de combate, ondas e Rampage e captura o resultado para o overlay Game Over. O reinício limpa a entrada e recria os sistemas. Ao retornar ao menu, a cena libera as referências da partida.

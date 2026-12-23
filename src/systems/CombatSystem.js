@@ -10,6 +10,7 @@ export class CombatSystem {
     this.player = player; this.config = config; this.bullets = [];
     this.rampage = rampage;
     this.elapsed = Infinity; this.untilNext = 0; this.held = false;
+    this.stopped = false;
     player.jesterState = config.animation.idleFrame; player.shootingState = "idle";
   }
   getSpawnPoint() {
@@ -18,6 +19,7 @@ export class CombatSystem {
       this.config.spawn.offsetY + (offset?.y ?? 0));
   }
   spawn(age = 0) {
+    if (this.stopped) return;
     const { x, y } = this.getSpawnPoint();
     const damage = this.config.bulletDamage + (this.rampage?.level.bonusDamage ?? 0);
     const bullet = new Bullet(x, y, this.config.bullet, damage);
@@ -25,6 +27,7 @@ export class CombatSystem {
     this.bullets.push(bullet);
   }
   update(deltaTime, input, width, height, enemies = [], waves = null) {
+    if (this.stopped) return;
     for (const bullet of this.bullets) bullet.update(deltaTime);
     if (this.clearVersion !== input.clearVersion) {
       this.elapsed = Infinity; this.held = false;
@@ -54,6 +57,7 @@ export class CombatSystem {
     this.bullets.length = count;
   }
   resolveHits(enemies, waves, width) {
+    if (this.stopped) return;
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;
       let first = null, firstTime = Infinity;
@@ -84,5 +88,10 @@ export class CombatSystem {
       }
     }
   }
+  stop() {
+    this.stopped = true;
+    this.held = false;
+  }
+
   render(renderer) { for (const bullet of this.bullets) bullet.render(renderer); }
 }

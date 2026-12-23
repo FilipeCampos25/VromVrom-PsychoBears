@@ -2,7 +2,7 @@ import { waveConfig } from "../config/waveConfig.js";
 
 export class WaveSystem {
   constructor(config = waveConfig, rampage = null, log) {
-    Object.assign(this, { config, rampage, log, score: 0, kills: 0, currentWave: 1 });
+    Object.assign(this, { config, rampage, log, score: 0, kills: 0, totalKills: 0, currentWave: 1 });
     this.rewardedEnemies = new WeakSet();
     this.announce(1);
   }
@@ -13,6 +13,7 @@ export class WaveSystem {
     return 1 + Math.floor(this.currentWave / wavesPerStep) * increasePerStep;
   }
   get canSpawn() { return this.phase === "active"; }
+  stop() { this.phase = "game-over"; }
   get banner() {
     if (this.phase !== "transition") return "";
     if (this.announcedWave > this.config.waves.length) return "BOSS FIGHT";
@@ -37,6 +38,7 @@ export class WaveSystem {
     this.score += points;
     this.rampage?.recordKill(enemy.tier);
     this.kills++;
+    this.totalKills++;
     this.log?.("elimination", {
       wave: this.currentWave, enemy: enemy.id, tier: enemy.tier, kills: this.kills,
       multiplier, points, score: this.score, rampage: this.rampage?.points,

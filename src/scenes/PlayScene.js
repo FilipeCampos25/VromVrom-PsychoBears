@@ -10,51 +10,111 @@ import { CollisionSystem } from "../systems/CollisionSystem.js";
 /** Coordinates the systems and presentation of a single match. */
 export class PlayScene {
   constructor(assets, config, input, viewport = gameConfig.canvas, hud = null,
-      { waveDebug = false, onWavesComplete } = {}) {
-    this.assets = assets; this.config = config; this.input = input; this.capturesInput = true;
+      { survival = gameConfig.player, gameOver = null, waveDebug = false, onWavesComplete, onPlayerDeath } = {}) {
+    this.assets = assets; this.config = config; this.input = input;
     this.viewport = viewport; this.hud = hud;
+    this.survival = survival;
+    this.gameOver = gameOver;
     this.log = waveDebug ? (event, details) => console.debug(`[waves] ${event}`, details) : undefined;
     this.onWavesComplete = onWavesComplete;
+    this.onPlayerDeath = onPlayerDeath;
   }
+
+  get capturesInput() { return !this.result; }
+
   enter() {
     this.paused = false;
+    this.result = null;
+    this.lives = Math.min(this.survival.initialLives, this.survival.maxLives);
+    this.invulnerabilityRemaining = 0;
     this.environment = new Environment(this.assets, this.config);
     this.player = new PlayerCar(this.assets, this.environment.road.getPlayableBounds());
     this.rampage = new RampageSystem(undefined, this.log);
     this.combat = new CombatSystem(this.player, undefined, this.rampage);
-    this.collisions = new CollisionSystem();
+    const player = this.player;
+    this.collisions = new CollisionSystem(() => {
+      if (this.player === player) this.takeDamage();
+    });
     this.waves = new WaveSystem(undefined, this.rampage, this.log);
     this.enemies = new EnemySystem(this.assets, this.player.bounds, this.player,
       this.combat.config, this.waves, this.viewport);
-    this.hud?.show(this.rampage, this.waves.score);
+    this.gameOver?.hide();
+    this.hud?.show(this.rampage, this.waves.score, this.lives, this.survival.maxLives);
   }
   restart() { this.input.clear(); this.enter(); }
   exit() {
+    this.gameOver?.hide();
     this.hud?.hide();
     this.environment = null; this.player = null; this.combat = null; this.collisions = null;
     this.enemies = null; this.waves = null; this.rampage = null;
   }
+
+  takeDamage() {
+    if (!this.player || this.paused || this.lives <= 0 || this.invulnerabilityRemaining > 0) return;
+    this.lives--;
+    this.rampage.applyDamagePenalty();
+    this.hud?.updateLives(this.lives);
+    this.hud?.update(this.rampage, this.waves.score, false, this.lives === 0);
+    if (this.lives > 0) {
+      this.invulnerabilityRemaining = this.survival.invulnerabilityDuration;
+    } else {
+      this.#finishMatch();
+    }
+  }
+
+  #finishMatch() {
+    this.result = Object.freeze({
+      score: this.waves.score,
+      wave: this.waves.currentWave,
+      totalKills: this.waves.totalKills,
+      highestMultiplier: this.rampage.highestMultiplier,
+    });
+    this.combat.stop();
+    this.waves.stop();
+    this.rampage.stop();
+    this.input.clear();
+    this.gameOver?.show(this.result);
+    // Start a future death presentation here, after the final result is locked.
+    this.onPlayerDeath?.(this.result);
+  }
+
   update(deltaTime) {
+    if (this.result) return;
     if (this.input.wasPressed("pause")) {
       this.paused = !this.paused;
       return;
     }
     if (this.paused) return;
+    this.invulnerabilityRemaining = Math.max(0, this.invulnerabilityRemaining - deltaTime);
+    if (this.invulnerabilityRemaining < 1e-10) this.invulnerabilityRemaining = 0;
     if (this.waves.phase !== "transition") this.rampage.update(deltaTime);
     this.environment.update(deltaTime, this.waves.paceMultiplier);
     this.player.update(deltaTime, this.input, this.rampage.level.speedMultiplier);
     this.enemies.update(deltaTime);
     this.combat.update(deltaTime, this.input, this.viewport.width, this.viewport.height, this.enemies.enemies, this.waves);
     this.collisions.update(this.player.hitbox, this.enemies.enemies);
+    if (this.result) return;
     this.enemies.cleanup();
     const result = this.waves.updateTransition(deltaTime, this.enemies.enemies.length);
     if (result) this.onWavesComplete?.(result);
   }
+
+  get playerOpacity() {
+    if (!this.invulnerabilityRemaining) return 1;
+    const { invulnerabilityDuration, blinkFrequency, blinkMinOpacity } = this.survival;
+    const elapsed = invulnerabilityDuration - this.invulnerabilityRemaining;
+    const pulse = (1 - Math.cos(elapsed * blinkFrequency * 2 * Math.PI)) / 2;
+    return 1 - (1 - blinkMinOpacity) * pulse;
+  }
+
   render(renderer) {
     this.environment.renderBehindEntities(renderer);
     const entities = [this.player, ...this.enemies.enemies];
     entities.sort((a, b) => (a.y + a.visual.height) - (b.y + b.visual.height));
-    for (const entity of entities) entity.render(renderer);
+    for (const entity of entities) {
+      if (entity === this.player) this.player.render(renderer, this.playerOpacity);
+      else entity.render(renderer);
+    }
     this.combat.render(renderer);
     this.environment.renderInFrontOfEntities(renderer);
     const banner = this.waves.banner;
@@ -65,6 +125,6 @@ export class PlayScene {
         align: "center", color: "#ffe6c3", font: "700 48px monospace", outline: "#1d141b",
       });
     }
-    this.hud?.update(this.rampage, this.waves.score, this.paused);
+    this.hud?.update(this.rampage, this.waves.score, this.paused, Boolean(this.result));
   }
 }

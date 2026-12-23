@@ -98,10 +98,10 @@ export class PlayerCar {
     // elapsed * baseFPS is our single fractional wheel phase; AnimationSystem wraps it.
     this.animationSystem.update(this.animator, framesAdvanced / config.baseFPS);
   }
-  render(renderer) {
+  render(renderer, opacity = 1) {
     const { x, y } = this.localToScreen(0, 0);
     const { width, height } = this.visual;
-    renderer.drawImage(this.animator.currentFrame, x, y, width, height);
-    renderer.drawImage(this.layers.jester[this.visualDirection][this.jesterState], x, y, width, height);
+    renderer.drawImage(this.animator.currentFrame, x, y, width, height, "none", opacity);
+    renderer.drawImage(this.layers.jester[this.visualDirection][this.jesterState], x, y, width, height, "none", opacity);
   }
 }

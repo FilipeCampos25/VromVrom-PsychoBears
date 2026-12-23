@@ -62,16 +62,17 @@ export class Renderer {
     this.fillRect(left + tail + center, top, width - tail - center, height, colors.tip);
   }
 
-  drawImage(image, x, y, width = image.naturalWidth, height = image.naturalHeight, filter = "none") {
+  drawImage(image, x, y, width = image.naturalWidth, height = image.naturalHeight, filter = "none", opacity = 1) {
     // Canvas source-over compositing preserves PNG/WebP alpha automatically.
     const ctx = this.context;
-    if (filter === "none") {
+    if (filter === "none" && opacity === 1) {
       ctx.drawImage(image, x, y, width, height);
       return;
     }
     ctx.save();
     try {
-      ctx.filter = filter;
+      if (filter !== "none") ctx.filter = filter;
+      ctx.globalAlpha *= opacity;
       ctx.drawImage(image, x, y, width, height);
     } finally {
       ctx.restore();

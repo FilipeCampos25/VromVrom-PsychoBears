@@ -113,10 +113,67 @@
   pointer-events: none;
 }
 
+.lives-hud {
+  position: absolute;
+  inset: 3% 2% auto auto;
+  display: flex;
+  width: 30%;
+  justify-content: flex-end;
+  gap: clamp(3px, 0.6vw, 8px);
+  pointer-events: none;
+}
+
+.lives-hud[hidden] { display: none; }
+
+.lives-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.life-heart {
+  flex: 0 1 clamp(12px, 16%, 32px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 2px 0 #1d141b);
+}
+
+.life-heart::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--heart-empty-background, #4d414d) center / contain no-repeat;
+  image-rendering: pixelated;
+  clip-path: var(--heart-clip, polygon(
+    12.5% 12.5%, 37.5% 12.5%, 37.5% 25%, 62.5% 25%, 62.5% 12.5%, 87.5% 12.5%,
+    87.5% 25%, 100% 25%, 100% 50%, 87.5% 50%, 87.5% 62.5%, 75% 62.5%, 75% 75%,
+    62.5% 75%, 62.5% 87.5%, 37.5% 87.5%, 37.5% 75%, 25% 75%, 25% 62.5%,
+    12.5% 62.5%, 12.5% 50%, 0 50%, 0 25%, 12.5% 25%
+  ));
+}
+
+.life-heart[data-filled]::before {
+  background: var(--heart-filled-background, linear-gradient(#ff797e 25%, #ec394c 25%, #b81b38 75%))
+    center / contain no-repeat;
+}
+
+/* For PNG sprites, set the two background variables to url(...) and --heart-clip to none. */
+.life-heart[data-lost]::before { animation: heart-lost 280ms ease-out; }
+.lives-hud[data-paused] .life-heart::before { animation-play-state: paused; }
+
+@keyframes heart-lost {
+  0% { filter: brightness(2.5); }
+  45% { transform: scale(0.74); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
 @media (max-width: 650px) {
   .rampage-hud { width: 46%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rampage-hud[data-level="5"] .rampage-fill { animation: none; }
+  .life-heart[data-lost]::before { animation: none; }
 }
