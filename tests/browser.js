@@ -6,6 +6,19 @@ import { enemyConfig } from "../src/config/enemyConfig.js";
 import { rampageAssets } from "../src/config/rampageConfig.js";
 import { Environment } from "../src/world/Environment.js";
 
+async function snapshot(name) {
+  if (!location.search.includes("capture")) return;
+  game.render();
+  await document.fonts.ready;
+  window.scrollTo(0, 0);
+  document.documentElement.dataset.snapshot = name;
+  await new Promise(resolve => {
+    const timeout = setTimeout(resolve, 5000);
+    window.nextCapture = () => { clearTimeout(timeout); resolve(); };
+  });
+  delete document.documentElement.dataset.snapshot;
+}
+
 const results = document.querySelector("#results");
 const canvas = document.querySelector("canvas");
 const checks = [];
@@ -14,6 +27,10 @@ function check(condition, description) {
   checks.push(`PASS: ${description}`);
 }
 const game = new Game(canvas, { ...gameConfig, debug: true });
+// Running the harness on the published site must never replace a real high score.
+game.storage.save = () => {};
+game.storage.best = 0;
+game.storage.muted = false;
 try {
   const first = game.initialize();
   check(first === game.initialize(), "Inicialização concorrente compartilha a mesma promessa");
@@ -40,13 +57,31 @@ try {
   for (let i = 3; i < pixels.length; i += 4) { transparent ||= pixels[i] === 0; partial ||= pixels[i] > 0 && pixels[i] < 255; }
   check(transparent && partial, "Neve preserva alpha transparente e parcial");
   const requestsBefore = performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length;
+  await snapshot("opening");
   const initialOffset = environment.road.layer.offsetX;
   let updates = 0;
   const scene = game.scenes.current;
   const originalUpdate = scene.update.bind(scene);
   scene.update = (dt) => { updates++; originalUpdate(dt); };
   game.start(); game.start();
+  if (location.search.includes("capture")) {
+    await snapshot("audio");
+    const { ctx, master } = game.audio;
+    check(ctx?.state === "running", "Interação libera Web Audio");
+    const analyser = ctx.createAnalyser();
+    master.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    let peak = 0;
+    for (let i = 0; i < 15; i++) {
+      await new Promise(resolve => setTimeout(resolve, 30));
+      analyser.getFloatTimeDomainData(samples);
+      peak = Math.max(peak, ...samples.map(Math.abs));
+    }
+    check(peak > .001 && peak < 1 && game.audio.step > 0, "Trilha ativa com sinal abaixo da saturação");
+    master.disconnect(analyser);
+  }
   await new Promise((resolve) => setTimeout(resolve, 750));
+  document.documentElement.dataset.fps = game.loop.fps.toFixed(1);
   check(updates > 1 && game.loop.fps > 0, "requestAnimationFrame real atualiza e calcula FPS");
   check(environment.road.layer.offsetX !== initialOffset, "Ambiente se move no loop real");
   check(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "img").length === requestsBefore,
@@ -299,7 +334,22 @@ try {
   originalUpdate(3);
   check(completions.length === 1 && completions[0].wave === 10 && completions[0].score === scene.waves.score,
     "O Canvas emite um único wavescomplete após a décima wave");
-  scene.restart();
+  const victories = [];
+  canvas.addEventListener("victory", e => victories.push(e.detail));
+  originalUpdate(1.8);
+  originalUpdate(.5);
+  check(scene.boss.state === "warn" && game.audio.track === "boss", "Chefe anuncia o ataque e troca de música");
+  await snapshot("boss");
+  scene.boss.takeDamage(scene.boss.hp);
+  originalUpdate(0);
+  originalUpdate(2);
+  game.render();
+  check(victories.length === 1 && victories[0].won && !document.querySelector(".game-over").hidden,
+    "Vitória mostra resultado distinto e dispara evento uma vez");
+  check(game.storage.best >= victories[0].score, "Recorde atualizado na vitória");
+  await snapshot("victory");
+  document.querySelector('[data-action="restart"]').click();
+  check(!scene.boss && !scene.result && scene.lives === 3, "Reinício após a vitória descarta o chefe");
   check(scene.waves.score === 0 && scene.waves.currentWave === 1 && scene.enemies.enemies.length === 0 && scene.combat.bullets.length === 0, "Restart resets entire match");
   const hud = document.querySelector(".rampage-hud");
   const frame = hud.querySelector(".rampage-frame");
@@ -360,6 +410,7 @@ try {
     game.render();
   };
   togglePause();
+  await snapshot("pause");
   const pausedRoad = scene.environment.road.layer.offsetX;
   game.update(1);
   check(scene.rampage.points === 550 && scene.environment.road.layer.offsetX === pausedRoad &&

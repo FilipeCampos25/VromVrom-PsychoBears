@@ -80,10 +80,27 @@ try {
   for (const [width, height] of [[1280, 800], [390, 844], [900, 320]]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-    await send("Page.navigate", { url: `${origin}${prefix}/tests/browser.html` });
+    await send("Page.navigate", { url: `${origin}${prefix}/tests/browser.html?capture` });
+    await waitFor("document.documentElement.dataset.snapshot === 'opening' || document.documentElement.dataset.result");
+    const opening = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(root, ".tmp", "opening-" + width + ".png"), Buffer.from(opening.data, "base64"));
+    await evaluate("window.nextCapture?.()");
+    await waitFor("document.documentElement.dataset.snapshot === 'audio' || document.documentElement.dataset.result");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "j", code: "KeyJ" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "j", code: "KeyJ" });
+    await evaluate("window.nextCapture?.()");
+    const capture = async (name) => {
+      await waitFor("document.documentElement.dataset.result || document.documentElement.dataset.snapshot === '" + name + "'");
+      if (await evaluate("!!document.documentElement.dataset.result")) return;
+      const screenshot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(root, ".tmp", name + "-" + width + ".png"), Buffer.from(screenshot.data, "base64"));
+      await evaluate("window.nextCapture()");
+    };
+    for (const name of ["boss", "victory", "pause"]) await capture(name);
     await waitFor("Boolean(document.documentElement.dataset.result)");
     const result = await evaluate("({status:document.documentElement.dataset.result, text:document.querySelector('#results').textContent})");
     assert.equal(result.status, "pass", result.text);
+    console.log("Measured FPS:", await evaluate("document.documentElement.dataset.fps"));
     const gallery = await evaluate("document.querySelector('#direction-gallery').toDataURL().split(',')[1]");
     await writeFile(join(root, ".tmp", "directions.png"), Buffer.from(gallery, "base64"));
     const roadGallery = await evaluate("document.querySelector('#road-gallery').toDataURL().split(',')[1]");
@@ -108,6 +125,13 @@ try {
       await send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : "" });
     }
     await waitFor("document.querySelector('.rampage-hud:not([hidden])') && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 35");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", code: "KeyM", key: "m" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyM", key: "m" });
+    assert.equal(await evaluate("document.querySelector('.title-tools button:last-child').getAttribute('aria-pressed')"), "false");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", code: "KeyM", key: "m" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyM", key: "m" });
+    assert.equal(await evaluate("document.querySelector('.title-tools button:last-child').getAttribute('aria-pressed')"), "true");
+    assert.ok(await evaluate("document.fonts.check('18px Pixelify')"));
     await delay(500);
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
@@ -141,6 +165,24 @@ try {
     const shooting = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(root, ".tmp", base ? "shooting-prefix.png" : "shooting.png"), Buffer.from(shooting.data, "base64"));
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space" });
+    assert.equal(failures.length, 0, JSON.stringify(failures));
+    await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+    const touch = (type, touchPoints) => send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", [{ x: 310, y: 370, id: 1 }]);
+    await touch("touchMove", [{ x: 310, y: 460, id: 1 }]);
+    await delay(300);
+    await touch("touchStart", [{ x: 310, y: 460, id: 1 }, { x: 1185, y: 143, id: 2 }]);
+    await waitFor("document.querySelector('.turbo').textContent !== 'TURBO'");
+    await touch("touchEnd", []);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    const escape = async () => {
+      for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape" });
+    };
+    await escape();
+    await waitFor("!document.querySelector('.game-paused').hidden");
+    await escape();
+    await waitFor("document.querySelector('.game-paused').hidden");
+    console.log("Keyboard, mute, multi-touch turbo and pause passed.");
     assert.equal(failures.length, 0, JSON.stringify(failures));
     assert.equal(imageRequests.length, 35, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
