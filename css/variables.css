@@ -7,7 +7,6 @@
 :root {
   --page-background: #08060c;
   --canvas-background: #160a09;
-  --page-padding: 0px;
   --gold: #ffda40;
   --cream: #fff2d8;
   color: var(--cream);

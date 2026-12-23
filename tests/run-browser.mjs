@@ -119,6 +119,27 @@ try {
     await send("Page.navigate", { url: `${origin}${base}/` });
     await waitFor("document.activeElement.matches('.start')");
     await evaluate("document.fonts.ready.then(()=>true)");
+    const sizes = [[320, 568], [390, 844], [900, 320], [1366, 768], [1920, 1080], [2560, 1080], [1280, 800]];
+    const checkTV = async (width, height) => {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      const view = await evaluate(`(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const frame = box(".tv-set"), screen = box("#game-canvas");
+        const visible = box(document.querySelector(".main-menu").hidden ? ".game-stage" : ".start");
+        return {
+          width: screen.width, height: screen.height, x: screen.x, y: screen.y,
+          fits: box(".tv-trim").bottom <= innerHeight + .1 && screen.x > 0 && screen.y > 0 &&
+            document.documentElement.scrollWidth === innerWidth && document.documentElement.scrollHeight === innerHeight,
+          aligned: [visible, frame].every(r => ["width", "height", "x", "y"].every(k => Math.abs(r[k] - screen[k]) < .05))
+        };
+      })()`);
+      assert.ok(view.fits && view.aligned, JSON.stringify({ width, height, view }));
+      assert.ok(Math.abs(view.width / view.height - 16 / 9) < .001);
+      assert.ok(Math.abs(view.x * 2 + view.width - width) < .1 && Math.abs(view.y * 2 + view.height - height) < .1);
+      assert.ok(view.width <= 1536 && view.height <= 864);
+      if (width >= 1920 && height >= 1080) assert.deepEqual([view.width, view.height], [1536, 864]);
+    };
+    for (const size of sizes) await checkTV(...size);
     const title = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(root, ".tmp", "title.png"), Buffer.from(title.data, "base64"));
     for (const type of ["keyDown", "keyUp"]) {
@@ -136,8 +157,8 @@ try {
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
     assert.notEqual(await evaluate("document.querySelector('canvas').toDataURL()"), first, "Actual bootstrap animates");
-    for (const [width, height] of [[390, 844], [900, 320], [1280, 800]]) {
-      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    for (const [width, height] of sizes) {
+      await checkTV(width, height);
       const geometry = await evaluate("(()=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect();return {w:c.width,h:c.height,ratio:r.width/r.height,x:r.x,y:r.y,right:r.right,bottom:r.bottom,centerX:r.x+r.width/2,centerY:r.y+r.height/2}})()");
       assert.equal(geometry.w, 1920); assert.equal(geometry.h, 1080);
       assert.ok(Math.abs(geometry.ratio - 16 / 9) < 0.01);
@@ -171,7 +192,8 @@ try {
     await touch("touchStart", [{ x: 310, y: 370, id: 1 }]);
     await touch("touchMove", [{ x: 310, y: 460, id: 1 }]);
     await delay(300);
-    await touch("touchStart", [{ x: 310, y: 460, id: 1 }, { x: 1185, y: 143, id: 2 }]);
+    const turbo = await evaluate("(()=>{const r=document.querySelector('.turbo').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+    await touch("touchStart", [{ x: 310, y: 460, id: 1 }, { ...turbo, id: 2 }]);
     await waitFor("document.querySelector('.turbo').textContent !== 'TURBO'");
     await touch("touchEnd", []);
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });

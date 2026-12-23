@@ -2,7 +2,7 @@
   position: absolute;
   top: 3%;
   right: 1.6%;
-  font: bold clamp(14px, min(1.65vw, 3dvh), 28px)/1 monospace;
+  font: bold clamp(14px, 1.65cqw, 28px)/1 monospace;
   padding: .35em .43em;
 }
 .lives-hud { right: max(6.5%, 47px); }

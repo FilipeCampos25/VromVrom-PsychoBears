@@ -12,7 +12,7 @@
   padding: .5em;
   background: #0e0616ba;
   color: var(--cream);
-  font: 600 clamp(12px, min(1.8vw, 3.2dvh), 26px)/1.15 Pixelify, monospace;
+  font: 600 clamp(12px, 1.8cqw, 26px)/1.15 Pixelify, monospace;
   text-align: center;
 }
 .game-overlay-panel {
@@ -56,7 +56,7 @@ kbd { color: var(--gold); font: inherit; }
   outline: .12em solid #fff5bb;
 }
 .game-stage button:active { translate: 0 .12em; }
-@media (max-width: 580px), (max-height: 320px) {
+@container (max-width: 640px) {
   .game-overlay-panel { padding: .55em; width: min(100%, 32em); }
   .game-overlay h1 { font-size: 1.65em; }
   .game-overlay p { margin: .45em auto; }

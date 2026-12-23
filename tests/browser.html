@@ -5,7 +5,15 @@
 <title>Verificação do núcleo</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./css/main.css">
-<main class="game-container"><canvas id="game-canvas"></canvas></main>
+<main class="game-container"><div class="tv-set">
+      <canvas id="game-canvas" aria-label="Área de combate">
+        Seu navegador precisa oferecer suporte a HTML5 Canvas.
+      </canvas>
+      <div class="tv-trim" aria-hidden="true">
+        <span class="tv-signature">VROM</span>
+        <span class="tv-led"></span>
+      </div>
+    </div></main>
 <pre id="results">Executando…</pre>
 <script type="module" src="./tests/browser.js"></script>
 </html>

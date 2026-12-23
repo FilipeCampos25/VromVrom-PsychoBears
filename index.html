@@ -10,9 +10,15 @@
 </head>
 <body>
   <main class="game-container" aria-label="Área do jogo">
-    <canvas id="game-canvas" aria-label="Área de combate">
-      Seu navegador precisa oferecer suporte a HTML5 Canvas.
-    </canvas>
+    <div class="tv-set">
+      <canvas id="game-canvas" aria-label="Área de combate">
+        Seu navegador precisa oferecer suporte a HTML5 Canvas.
+      </canvas>
+      <div class="tv-trim" aria-hidden="true">
+        <span class="tv-signature">VROM</span>
+        <span class="tv-led"></span>
+      </div>
+    </div>
   </main>
   <noscript>Ative o JavaScript para inicializar o projeto.</noscript>
 </body>
