@@ -25,7 +25,9 @@ export class Renderer {
   }
 
   beginFrame() {
-    this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (!/^#[0-9a-f]{6}$/i.test(this.backgroundColor)) {
+      this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
     this.fillRect(0, 0, this.canvas.width, this.canvas.height, this.backgroundColor);
   }
 

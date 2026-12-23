@@ -1,5 +1,6 @@
 [hidden] { display: none !important; }
-.game-stage { isolation: isolate; touch-action: none; user-select: none; }
+.game-stage { isolation: isolate; user-select: none; }
+#game-canvas { touch-action: none; }
 .game-overlay {
   position: absolute;
   inset: 0;
@@ -7,6 +8,7 @@
   display: grid;
   place-items: safe center;
   overflow: auto;
+  touch-action: pan-y;
   padding: .5em;
   background: #0e0616ba;
   color: var(--cream);

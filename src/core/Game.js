@@ -39,7 +39,13 @@ export class Game {
     this.loop = new GameLoop({
       ...config.loop,
       update: (deltaTime) => this.update(deltaTime),
-      render: () => this.render(),
+      render: () => {
+        // A frozen frame stays in the canvas while the DOM handles the overlay.
+        const scene = this.scenes.current;
+        const freeze = scene?.result || (scene?.paused && scene.player);
+        if (!freeze || this.frozenFrame !== freeze || this.config.debug) this.render();
+        this.frozenFrame = freeze;
+      },
       onError: (error) => {
         this.stop();
         console.error("Falha durante a execução do jogo:", error);

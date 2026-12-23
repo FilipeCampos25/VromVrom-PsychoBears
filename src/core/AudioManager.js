@@ -43,7 +43,6 @@ export class AudioManager {
   }
 
   setTrack(name) {
-    if (this.track === name) return;
     this.track = name;
     this.step = 0;
     this.next = this.ctx?.currentTime ?? 0;

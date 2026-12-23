@@ -107,11 +107,11 @@ export class HUD {
     }
     const tip = waves.banner && this.tips[wave];
     if (this.tip.textContent !== tip) this.tip.textContent = tip;
-    const cooldown = Math.ceil(turbo.cooldown * 10);
+    const cooldown = Math.ceil(Math.max(0, turbo.cooldown - 1e-9) * 10);
     if (cooldown !== this.cooldown) {
       this.cooldown = cooldown;
       this.turbo.style.setProperty("--charge", (1 - turbo.cooldown / turbo.recharge) * 100 + "%");
-      this.turbo.textContent = turbo.active ? "VROM!" : cooldown ? "TURBO " + Math.ceil(turbo.cooldown) : "TURBO";
+      this.turbo.textContent = turbo.active ? "VROM!" : cooldown ? "TURBO " + Math.ceil(cooldown / 10) : "TURBO";
     }
   }
 

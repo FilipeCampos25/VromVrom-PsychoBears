@@ -31,7 +31,7 @@ export class MenuScene {
     image.alt = "";
     this.playButton.append(image);
     this.playButton.addEventListener("click", onPlay);
-    this.playButton.onkeydown = event => { if (event.repeat) event.preventDefault(); };
+    this.playButton.onkeydown = event => { if (event.repeat && ["Enter", "Space"].includes(event.code)) event.preventDefault(); };
     const help = this.root.querySelector(".help");
     const back = this.root.querySelector(".instructions button");
     const toggle = (show) => {

@@ -34,6 +34,7 @@ export class PlayScene {
     this.audio?.play("start");
     this.boss = null;
     this.finale = 0;
+    this.bonus = 0;
     this.turbo = new Turbo();
     this.pickup = null;
     this.fx = new RoadEffects();
@@ -96,7 +97,7 @@ export class PlayScene {
 
   #finishMatch(won = false) {
     this.result = Object.freeze({
-      ...(won ? { won, bonus: 5000 + this.lives * 1000 } : {}),
+      ...(won ? { won, bonus: this.bonus } : {}),
       score: this.waves.score,
       wave: this.waves.currentWave,
       totalKills: this.waves.totalKills,
@@ -153,7 +154,8 @@ export class PlayScene {
     this.combat.update(deltaTime, this.input, this.viewport.width, this.viewport.height, targets, this.waves);
     this.collisions.update(this.player.hitbox, targets);
     if (this.boss && !this.boss.active) {
-      this.waves.score += 5000 + this.lives * 1000;
+      this.bonus = 5000 + this.lives * 1000;
+      this.waves.score += this.bonus;
       this.waves.totalKills++;
       this.finale = 1.65;
       this.combat.bullets.length = 0;

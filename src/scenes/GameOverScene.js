@@ -46,7 +46,7 @@ export class GameOverScene {
       stat.textContent = key === "highestMultiplier" ? `${result[key]}×` : result[key];
     }
     this.root.hidden = false;
-    this.restartButton.focus();
+    this.restartButton.focus({ preventScroll: true });
   }
 
   hide() { this.root.hidden = true; }
