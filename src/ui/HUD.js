@@ -85,14 +85,15 @@ export class HUD {
     this.livesRoot.hidden = false;
   }
 
-  updateRoute(waves, turbo) {
+  updateRoute(waves, turbo, boss) {
     const wave = waves.banner ? waves.announcedWave : waves.currentWave;
     const kills = waves.banner ? 0 : waves.kills;
     const goal = waves.config.waves[wave - 1]?.requiredKills;
-    const label = goal ? "ONDA " + String(wave).padStart(2, "0") + "   •   " + kills + "/" + goal : "REI RETALHO";
+    const label = boss ? "REI RETALHO   " + Math.ceil(100 * boss.hp / boss.maxHP) + "%" : goal ? "ONDA " + String(wave).padStart(2, "0") + "   •   " + kills + "/" + goal : "REI RETALHO";
     if (this.count.textContent !== label) {
+      this.objective.toggleAttribute("data-boss", Boolean(boss));
       this.count.textContent = label;
-      this.objective.style.setProperty("--progress", Math.min(1, kills / goal || 0));
+      this.objective.style.setProperty("--progress", boss ? boss.hp / boss.maxHP : Math.min(1, kills / goal || 0));
     }
     const tip = waves.banner && (wave > 10 ? "Rei Retalho" : wave === 1 ? "WASD para dirigir   •   Espaço para atirar" :
       wave === 2 ? "Shift para atropelar com o turbo" : wave % 2 ? "Pegue o coração!" : "");

@@ -102,6 +102,10 @@ export class Game {
         gameOver, audio: this.audio,
         waveDebug: this.config.waveDebug,
         onWavesComplete: (detail) => canvas.dispatchEvent(new CustomEvent("wavescomplete", { detail })),
+        onVictory: (detail) => {
+          this.input.setEnabled(false);
+          canvas.dispatchEvent(new CustomEvent("victory", { detail }));
+        },
         onPlayerDeath: (detail) => {
           this.input.setEnabled(false);
           canvas.dispatchEvent(new CustomEvent("playerdeath", { detail }));

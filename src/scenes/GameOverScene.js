@@ -9,6 +9,7 @@ export class GameOverScene {
     this.root.innerHTML = `
       <div class="game-overlay-panel">
         <h1 id="game-over-title">GAME OVER</h1>
+        <p class="ending" hidden></p>
         <p class="record"></p>
         <dl class="game-over-stats">
           <div><dt>Pontuação final</dt><dd data-stat="score"></dd></div>
@@ -30,6 +31,10 @@ export class GameOverScene {
   }
 
   show(result) {
+    this.root.querySelector("h1").textContent = result.won ? "VITÓRIA!" : "GAME OVER";
+    const ending = this.root.querySelector(".ending");
+    ending.hidden = !result.won;
+    if (result.won) ending.textContent = "Sobrou só o enchimento. Bônus de fuga +" + result.bonus;
     const best = this.storage.record(result.score);
     this.root.querySelector(".record").textContent = (best ? "NOVO RECORDE  " : "RECORDE  ") + this.storage.best;
     for (const stat of this.stats) {

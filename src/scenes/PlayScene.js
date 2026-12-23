@@ -1,3 +1,4 @@
+import { Boss } from "../entities/Boss.js";
 import { Turbo } from "../systems/Turbo.js";
 import { Pickup } from "../entities/Pickup.js";
 import { RoadEffects } from "../ui/RoadEffects.js";
@@ -13,7 +14,7 @@ import { CollisionSystem } from "../systems/CollisionSystem.js";
 /** Coordinates the systems and presentation of a single match. */
 export class PlayScene {
   constructor(assets, config, input, viewport = gameConfig.canvas, hud = null,
-      { survival = gameConfig.player, gameOver = null, audio, waveDebug = false, onWavesComplete, onPlayerDeath } = {}) {
+      { survival = gameConfig.player, gameOver = null, audio, waveDebug = false, onWavesComplete, onVictory, onPlayerDeath } = {}) {
     this.assets = assets; this.config = config; this.input = input;
     this.viewport = viewport; this.hud = hud;
     this.survival = survival;
@@ -21,6 +22,7 @@ export class PlayScene {
     this.gameOver = gameOver;
     this.log = waveDebug ? (event, details) => console.debug(`[waves] ${event}`, details) : undefined;
     this.onWavesComplete = onWavesComplete;
+    this.onVictory = onVictory;
     this.onPlayerDeath = onPlayerDeath;
   }
 
@@ -29,6 +31,8 @@ export class PlayScene {
   enter() {
     this.audio?.setTrack("road");
     this.audio?.play("start");
+    this.boss = null;
+    this.finale = 0;
     this.turbo = new Turbo();
     this.pickup = null;
     this.fx = new RoadEffects();
@@ -48,7 +52,8 @@ export class PlayScene {
     this.collisions = new CollisionSystem((enemy) => {
       if (this.player !== player) return;
       if (this.turbo.active) {
-        if (enemy.takeDamage(enemy.hp)) this.waves.recordKill(enemy);
+        if (enemy === this.boss) enemy.takeDamage(720);
+        else if (enemy.takeDamage(enemy.hp)) this.waves.recordKill(enemy);
       } else this.takeDamage();
     });
     this.waves = new WaveSystem(undefined, this.rampage, this.log);
@@ -71,7 +76,7 @@ export class PlayScene {
   }
 
   takeDamage() {
-    if (!this.player || this.result || this.turbo.active || this.paused || this.lives <= 0 || this.invulnerabilityRemaining > 0) return;
+    if (!this.player || this.result || this.finale || this.turbo.active || this.paused || this.lives <= 0 || this.invulnerabilityRemaining > 0) return;
     this.lives--;
     this.fx.hurt = .3;
     this.fx.burst(this.player.hitbox.right, this.player.hitbox.y, 20, "#ff3354");
@@ -86,22 +91,23 @@ export class PlayScene {
     }
   }
 
-  #finishMatch() {
+  #finishMatch(won = false) {
     this.result = Object.freeze({
+      ...(won ? { won, bonus: 5000 + this.lives * 1000 } : {}),
       score: this.waves.score,
       wave: this.waves.currentWave,
       totalKills: this.waves.totalKills,
       highestMultiplier: this.rampage.highestMultiplier,
     });
     this.audio?.setTrack(null);
-    this.audio?.play("defeat");
+    this.audio?.play(won ? "win" : "defeat");
     this.combat.stop();
     this.waves.stop();
     this.rampage.stop();
     this.input.clear();
     this.gameOver?.show(this.result);
-    // Start a future death presentation here, after the final result is locked.
-    this.onPlayerDeath?.(this.result);
+    if (won) this.onVictory?.(this.result);
+    else this.onPlayerDeath?.(this.result);
   }
 
   setPaused(value) {
@@ -120,6 +126,14 @@ export class PlayScene {
     }
     if (this.paused) return;
     this.fx.update(deltaTime);
+    if (this.finale) {
+      this.environment.update(deltaTime);
+      this.player.updateWheels(deltaTime);
+      this.player.transform.x += 1250 * deltaTime;
+      this.finale -= deltaTime;
+      if (this.finale <= 0) this.#finishMatch(true);
+      return;
+    }
     if (this.turbo.update(deltaTime, this.input.wasPressed("turbo"))) this.audio?.play("turbo");
     this.invulnerabilityRemaining = Math.max(0, this.invulnerabilityRemaining - deltaTime);
     if (this.invulnerabilityRemaining < 1e-10) this.invulnerabilityRemaining = 0;
@@ -130,8 +144,22 @@ export class PlayScene {
     const level = this.rampage.level;
     const kills = this.waves.totalKills;
     this.enemies.update(deltaTime);
-    this.combat.update(deltaTime, this.input, this.viewport.width, this.viewport.height, this.enemies.enemies, this.waves);
-    this.collisions.update(this.player.hitbox, this.enemies.enemies);
+    this.boss?.update(deltaTime, this.player.hitbox);
+    const targets = this.boss ? [this.boss] : this.enemies.enemies;
+    this.combat.update(deltaTime, this.input, this.viewport.width, this.viewport.height, targets, this.waves);
+    this.collisions.update(this.player.hitbox, targets);
+    if (this.boss && !this.boss.active) {
+      this.waves.score += 5000 + this.lives * 1000;
+      this.waves.totalKills++;
+      this.finale = 1.65;
+      this.combat.bullets.length = 0;
+      this.player.jesterState = 0;
+      this.audio?.setTrack(null);
+      this.audio?.play("kill");
+      this.fx.burst(this.boss.x + 165, this.boss.y + 165, 80, "#ffbd28");
+      return;
+    }
+    this.boss?.checkButtons(this.player.hitbox, () => this.takeDamage());
     if (this.waves.totalKills > kills) {
       this.audio?.play(this.rampage.level !== level ? "level" : "kill");
     }
@@ -145,7 +173,11 @@ export class PlayScene {
         this.pickup = new Pickup(this.viewport.width, this.waves.currentWave % 4 ? 645 : 898);
       }
     }
-    if (result) this.onWavesComplete?.(result);
+    if (result) {
+      this.boss = new Boss(this.assets, () => this.audio?.play("warning"));
+      this.audio?.setTrack("boss");
+      this.onWavesComplete?.(result);
+    }
   }
 
   updatePickup(dt) {
@@ -173,6 +205,10 @@ export class PlayScene {
   render(renderer) {
     this.environment.renderBehindEntities(renderer);
     const entities = [this.player, ...this.enemies.enemies];
+    if (this.boss?.active) {
+      this.boss.drawWarning(renderer);
+      entities.push(this.boss);
+    }
     entities.sort((a, b) => (a.y + a.visual.height) - (b.y + b.visual.height));
     for (const entity of entities) {
       if (entity === this.player) this.player.render(renderer, this.playerOpacity);
@@ -182,7 +218,7 @@ export class PlayScene {
     this.combat.render(renderer);
     this.fx.render(renderer, this.player, this.turbo.active);
     this.environment.renderInFrontOfEntities(renderer);
-    const banner = this.waves.banner;
+    const banner = this.finale > 0 ? "PISTA LIVRE!" : this.waves.banner;
     if (banner) {
       const center = this.viewport.width / 2;
       const top = this.viewport.height * 0.23;
@@ -190,7 +226,7 @@ export class PlayScene {
         align: "center", color: "#ffda40", font: "700 84px Pixelify, monospace", outline: "#1d141b",
       });
     }
-    this.hud?.updateRoute(this.waves, this.turbo);
+    this.hud?.updateRoute(this.waves, this.turbo, this.boss);
     this.hud?.update(this.rampage, this.waves.score, this.paused, Boolean(this.result));
   }
 }

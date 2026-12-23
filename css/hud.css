@@ -189,3 +189,6 @@
   .rampage-hud { width: 38%; }
   .game-stage .turbo { top: 18%; }
 }
+
+.objective[data-boss] { width: 27%; min-width: 11em; }
+.objective[data-boss] i::after { background: #ff3753; }
