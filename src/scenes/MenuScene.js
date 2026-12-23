@@ -4,7 +4,7 @@ export const guide = `
   <p>Sobreviva a 10 ondas e enfrente o Rei Retalho.</p>
   <p><kbd>WASD</kbd> ou <kbd>← ↑ ↓ →</kbd> para dirigir<br>
   Segure <kbd>Espaço</kbd> para atirar • <kbd>Esc</kbd> para pausar</p>
-  <p>No celular, arraste para dirigir e atirar.</p>
+  <p><kbd>Shift</kbd> ativa o turbo para atropelar os ursos.<br>No celular, arraste para dirigir e atirar.</p>
   <p>Alinhe a janela do carro com os ursos. Cada baixa aumenta a Rampage e multiplica seus pontos.</p>`;
 
 export class MenuScene {

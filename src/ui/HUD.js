@@ -52,8 +52,16 @@ export class HUD {
     this.hearts = [];
     this.livesRoot.append(this.livesStatus);
 
+    this.route = document.createElement("div");
+    this.route.className = "route";
+    this.route.hidden = true;
+    this.route.innerHTML = '<div class="objective"><span></span><i></i></div><button class="turbo">Turbo</button><div class="tip"></div>';
+    this.objective = this.route.querySelector(".objective");
+    this.count = this.route.querySelector("span");
+    this.tip = this.route.querySelector(".tip");
+    this.turbo = this.route.querySelector("button");
     canvas.replaceWith(this.stage);
-    this.stage.append(canvas, this.root, this.livesRoot, this.pauseButton, this.pauseLabel);
+    this.stage.append(canvas, this.route, this.root, this.livesRoot, this.pauseButton, this.pauseLabel);
   }
 
   show(rampage, score, lives, maxLives) {
@@ -71,13 +79,35 @@ export class HUD {
     this.updateLives(lives);
     this.track.setAttribute("aria-valuemax", rampage.config.maxPoints);
     this.update(rampage, score, false);
+    this.route.hidden = false;
     this.pauseButton.hidden = false;
     this.root.hidden = false;
     this.livesRoot.hidden = false;
   }
 
+  updateRoute(waves, turbo) {
+    const wave = waves.banner ? waves.announcedWave : waves.currentWave;
+    const kills = waves.banner ? 0 : waves.kills;
+    const goal = waves.config.waves[wave - 1]?.requiredKills;
+    const label = goal ? "ONDA " + String(wave).padStart(2, "0") + "   •   " + kills + "/" + goal : "REI RETALHO";
+    if (this.count.textContent !== label) {
+      this.count.textContent = label;
+      this.objective.style.setProperty("--progress", Math.min(1, kills / goal || 0));
+    }
+    const tip = waves.banner && (wave > 10 ? "Rei Retalho" : wave === 1 ? "WASD para dirigir   •   Espaço para atirar" :
+      wave === 2 ? "Shift para atropelar com o turbo" : wave % 2 ? "Pegue o coração!" : "");
+    if (this.tip.textContent !== tip) this.tip.textContent = tip;
+    const cooldown = Math.ceil(turbo.cooldown * 10);
+    if (cooldown !== this.cooldown) {
+      this.cooldown = cooldown;
+      this.turbo.style.setProperty("--charge", (1 - turbo.cooldown / turbo.recharge) * 100 + "%");
+      this.turbo.textContent = turbo.active ? "VROM!" : cooldown ? "TURBO " + Math.ceil(turbo.cooldown) : "TURBO";
+    }
+  }
+
   updateLives(lives) {
     this.hearts.forEach((heart, index) => {
+      if (index < lives) heart.removeAttribute("data-lost");
       heart.toggleAttribute("data-filled", index < lives);
       if (this.currentLives !== null && index >= lives && index < this.currentLives) {
         heart.setAttribute("data-lost", "");
@@ -125,6 +155,7 @@ export class HUD {
 
   hide() {
     this.pauseButton.hidden = true;
+    this.route.hidden = true;
     this.root.hidden = true;
     this.livesRoot.hidden = true;
     this.pauseLabel.hidden = true;

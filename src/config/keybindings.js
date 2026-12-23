@@ -5,5 +5,6 @@ export const keybindings = Object.freeze({
   moveLeft: Object.freeze(["KeyA", "ArrowLeft"]),
   moveRight: Object.freeze(["KeyD", "ArrowRight"]),
   shoot: Object.freeze(["Space"]),
+  turbo: Object.freeze(["ShiftLeft", "ShiftRight"]),
   pause: Object.freeze(["Escape"]),
 });

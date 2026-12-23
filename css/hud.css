@@ -165,3 +165,27 @@
   .rampage-hud[data-level="5"] .rampage-fill { animation: none; }
   .life-heart[data-lost]::before { animation: none; }
 }
+
+.route { font: 700 clamp(11px, min(1.8vw, 3.2dvh), 34px)/1 Pixelify, monospace; }
+.objective, .tip { position: absolute; left: 50%; translate: -50% 0; text-align: center; pointer-events: none; }
+.objective {
+  top: 4%; width: 19%; min-width: 9em; padding: .3em .65em .45em;
+  background: #110919de; color: var(--cream); white-space: pre;
+}
+.objective i { position: absolute; inset: auto 0 0; height: .22em; background: #723332; }
+.objective i::after {
+  content: ""; display: block; height: 100%; background: var(--gold);
+  transform-origin: left; transform: scaleX(var(--progress, 0));
+}
+.game-stage .turbo {
+  position: absolute; top: max(11%, 2.85em); right: 2%; min-width: 6em;
+  border-color: #83f8ff; color: white; box-shadow: 0 .15em #076391, 0 0 0 .14em #0b0714;
+  background: linear-gradient(90deg, #11769d var(--charge, 100%), #1b1531 0);
+}
+.tip { top: 32%; white-space: nowrap; background: #1c0c1bdd; padding: .3em .65em; }
+.tip:empty { display: none; }
+@media (max-width: 650px) {
+  .objective { left: 53%; top: 2%; min-width: 8em; font-size: .86em; }
+  .rampage-hud { width: 38%; }
+  .game-stage .turbo { top: 18%; }
+}

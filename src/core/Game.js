@@ -81,6 +81,12 @@ export class Game {
       const canvas = this.renderer.canvas;
       canvas.tabIndex = -1;
       this.hud = new HUD(canvas, this.assets);
+      const boost = () => {
+        if (this.input.enabled && !play.paused) this.input.pressed.add("turbo");
+        canvas.focus({ preventScroll: true });
+      };
+      this.hud.turbo.onpointerdown = (event) => { event.preventDefault(); boost(); };
+      this.hud.turbo.onclick = (event) => { if (!event.detail) boost(); };
       const actions = {
         storage: this.storage,
         onRestart: () => {

@@ -204,3 +204,43 @@ test("death locks the result exactly once and restart replaces all gameplay stat
   assert.equal(scene.combat.config.bulletDamage + scene.rampage.level.bonusDamage, combatConfig.bulletDamage);
   assert.equal(held.size + pressed.size, 0);
 });
+
+test("turbo converts simultaneous contacts to kills, observes cooldown and resets", () => {
+  const { scene, pressed } = setup();
+  scene.update(2);
+  contact(scene, .1);
+  contact(scene, .3);
+  pressed.add("turbo");
+  scene.update(0);
+  assert.deepEqual([scene.lives, scene.waves.kills, scene.waves.score], [3, 2, 200]);
+  scene.setPaused(true);
+  scene.update(10);
+  assert.equal(scene.turbo.cooldown, 4.5);
+  scene.setPaused(false);
+  scene.update(.6);
+  pressed.add("turbo");
+  contact(scene, .1);
+  scene.update(0);
+  assert.equal(scene.lives, 2);
+  scene.restart();
+  assert.equal(scene.turbo.cooldown, 0);
+  assert.equal(scene.fx.sparks.length, 0);
+});
+
+test("even wave heart restores one life or scores once at full health", () => {
+  for (const lives of [2, 3]) {
+    const { scene } = setup();
+    scene.waves.announce(2);
+    scene.update(2);
+    scene.lives = lives;
+    while (scene.waves.canSpawn) kill(scene);
+    scene.update(0);
+    const score = scene.waves.score;
+    scene.player.transform.y = 530;
+    scene.update(1.95);
+    scene.update(.05);
+    assert.equal(scene.lives, 3);
+    assert.equal(scene.waves.score, score + (lives === 3 ? 750 : 0));
+    assert.equal(scene.pickup, null);
+  }
+});

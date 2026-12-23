@@ -83,9 +83,9 @@ export class CombatSystem {
       }
       if (first) {
         bullet.active = false;
-        if (first.takeDamage(bullet.damage ?? this.config.bulletDamage)) {
-          waves?.recordKill(first);
-        }
+        const killed = first.takeDamage(bullet.damage ?? this.config.bulletDamage);
+        if (killed) waves?.recordKill(first);
+        this.onImpact?.(first, killed, bullet.y);
       }
     }
   }

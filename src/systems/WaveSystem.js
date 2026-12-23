@@ -36,6 +36,7 @@ export class WaveSystem {
     const multiplier = this.rampage?.level.multiplier ?? 1;
     const points = enemy.baseScore * multiplier;
     this.score += points;
+    this.onReward?.(enemy, points);
     this.rampage?.recordKill(enemy.tier);
     this.kills++;
     this.totalKills++;
