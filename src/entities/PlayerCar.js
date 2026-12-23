@@ -60,8 +60,19 @@ export class PlayerCar {
     const dy = Number(input.isDown("moveDown")) - Number(input.isDown("moveUp"));
     const length = Math.hypot(dx, dy) || 1;
     const oldX = this.x, oldY = this.y;
-    this.transform.x += dx / length * this.speedX * speedMultiplier * deltaTime;
-    this.transform.y += dy / length * this.speedY * speedMultiplier * deltaTime;
+    const p = input.pointer;
+    if (p) {
+      // Relative drag avoids covering the car. Keep the same speed limit as keys.
+      const distance = Math.hypot(p.dx, p.dy);
+      const fraction = Math.min(1, this.speedX * speedMultiplier * deltaTime / (distance || 1));
+      this.transform.x += p.dx * fraction;
+      this.transform.y += p.dy * fraction;
+      p.dx *= 1 - fraction;
+      p.dy *= 1 - fraction;
+    } else {
+      this.transform.x += dx / length * this.speedX * speedMultiplier * deltaTime;
+      this.transform.y += dy / length * this.speedY * speedMultiplier * deltaTime;
+    }
     this.hitbox.constrain(this.bounds);
     this.horizontalDisplacement = this.x - oldX;
     this.updateWheels(deltaTime);

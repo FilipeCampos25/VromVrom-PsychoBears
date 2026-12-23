@@ -118,6 +118,9 @@ try {
   key("keyup"); game.update(0.001); check(player.jesterState === 0, "Soltar disparo contínuo retorna ao repouso");
   key("keydown"); game.update(0); window.dispatchEvent(new Event("blur")); game.update(0);
   check(!game.input.isDown("shoot") && player.jesterState === 0, "Perda de foco limpa disparos e animação");
+  check(scene.paused, "Perda de foco pausa a partida");
+  document.querySelector(".game-paused button").click();
+  check(!scene.paused && document.activeElement === canvas, "Retomar devolve o foco ao jogo");
   game.update(1.1); check(scene.combat.bullets.length === 0, "Projéteis são removidos automaticamente");
   const bulletPixels = game.renderer.context;
   game.renderer.drawBullet(100, 100, scene.combat.config.bullet);

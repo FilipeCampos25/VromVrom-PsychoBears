@@ -78,10 +78,18 @@ export class PlayScene {
     this.onPlayerDeath?.(this.result);
   }
 
+  setPaused(value) {
+    if (this.result || this.paused === value) return;
+    this.paused = value;
+    this.input.clear();
+    this.player.jesterState = 0;
+    this.onPause?.(value);
+  }
+
   update(deltaTime) {
     if (this.result) return;
     if (this.input.wasPressed("pause")) {
-      this.paused = !this.paused;
+      this.setPaused(!this.paused);
       return;
     }
     if (this.paused) return;

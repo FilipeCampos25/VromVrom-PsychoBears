@@ -5,6 +5,7 @@ import { InputManager } from "./InputManager.js";
 import { SceneManager } from "./SceneManager.js";
 import { AssetManager } from "./AssetManager.js";
 import { BootScene } from "../scenes/BootScene.js";
+import { PauseScene } from "../scenes/PauseScene.js";
 import { PlayScene } from "../scenes/PlayScene.js";
 import { GameOverScene } from "../scenes/GameOverScene.js";
 import { StorageManager } from "./StorageManager.js";
@@ -41,7 +42,11 @@ export class Game {
         console.error("Falha durante a execução do jogo:", error);
       },
     });
+    this.onBlur = () => {
+      if (this.scenes.currentName === "play") this.scenes.current.setPaused(true);
+    };
     this.onVisibilityChange = () => {
+      if (document.hidden) this.onBlur();
       this.input.clear();
       this.loop.resetTiming();
     };
@@ -57,6 +62,7 @@ export class Game {
     try {
       this.renderer.initialize(this.config.canvas);
       this.input.attach();
+      window.addEventListener("blur", this.onBlur);
       document.addEventListener("visibilitychange", this.onVisibilityChange);
       const boot = new BootScene(this.assets, [
         ...this.environmentConfig.assets, ...playerConfig.assets, ...enemyConfig.assets,
@@ -71,7 +77,7 @@ export class Game {
       const canvas = this.renderer.canvas;
       canvas.tabIndex = -1;
       this.hud = new HUD(canvas, this.assets);
-      const gameOver = new GameOverScene(this.hud.stage, {
+      const actions = {
         storage: this.storage,
         onRestart: () => {
           play.restart();
@@ -79,7 +85,8 @@ export class Game {
           canvas.focus({ preventScroll: true });
         },
         onMenu: () => this.scenes.change("menu"),
-      });
+      };
+      const gameOver = new GameOverScene(this.hud.stage, actions);
       const play = new PlayScene(this.assets, this.environmentConfig, this.input, this.config.canvas, this.hud, {
         survival: { ...gameConfig.player, ...this.config.player },
         gameOver,
@@ -90,6 +97,7 @@ export class Game {
           canvas.dispatchEvent(new CustomEvent("playerdeath", { detail }));
         },
       });
+      new PauseScene(this.hud, play, actions);
       this.scenes.register("play", play);
       this.scenes.register("menu", new MenuScene(this.hud.stage, this.assets.getImage("title"), this.storage, () => {
         this.scenes.change("play");
@@ -133,6 +141,7 @@ export class Game {
     this.destroyed = true;
     this.stop();
     this.input.destroy();
+    window.removeEventListener("blur", this.onBlur);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.scenes.clear();
     this.hud?.destroy();

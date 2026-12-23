@@ -34,11 +34,14 @@ export class HUD {
     this.fill = this.root.querySelector(".rampage-fill");
     this.score = this.root.querySelector(".rampage-score");
     this.multiplier = this.root.querySelector(".rampage-multiplier");
-    this.pauseLabel = document.createElement("span");
-    this.pauseLabel.className = "game-paused";
-    this.pauseLabel.setAttribute("role", "status");
-    this.pauseLabel.textContent = "Pausado";
+    this.pauseLabel = document.createElement("section");
+    this.pauseLabel.className = "game-overlay game-paused";
     this.pauseLabel.hidden = true;
+    this.pauseButton = document.createElement("button");
+    this.pauseButton.className = "pause-button";
+    this.pauseButton.hidden = true;
+    this.pauseButton.setAttribute("aria-label", "Pausar (Esc)");
+    this.pauseButton.textContent = "Ⅱ";
 
     this.livesRoot = document.createElement("div");
     this.livesRoot.className = "lives-hud";
@@ -50,7 +53,7 @@ export class HUD {
     this.livesRoot.append(this.livesStatus);
 
     canvas.replaceWith(this.stage);
-    this.stage.append(canvas, this.root, this.livesRoot, this.pauseLabel);
+    this.stage.append(canvas, this.root, this.livesRoot, this.pauseButton, this.pauseLabel);
   }
 
   show(rampage, score, lives, maxLives) {
@@ -68,6 +71,7 @@ export class HUD {
     this.updateLives(lives);
     this.track.setAttribute("aria-valuemax", rampage.config.maxPoints);
     this.update(rampage, score, false);
+    this.pauseButton.hidden = false;
     this.root.hidden = false;
     this.livesRoot.hidden = false;
   }
@@ -120,6 +124,7 @@ export class HUD {
   }
 
   hide() {
+    this.pauseButton.hidden = true;
     this.root.hidden = true;
     this.livesRoot.hidden = true;
     this.pauseLabel.hidden = true;
