@@ -70,7 +70,7 @@ test('movement, spawn residuals and two-frame animation agree at 30/60/144 FPS',
 test('a scheduled spawn rolls one to three enemies with short staggered arrivals', () => {
   for (const [roll, count] of [[.749, 1], [.75, 2], [.95, 3]]) {
     const { enemies, waves } = setup(() => roll);
-    enemies.update(2.49);
+    enemies.update(1.79);
     assert.equal(enemies.enemies.length, 0);
     enemies.update(.06);
     assert.equal(enemies.enemies.length, 1);
@@ -95,19 +95,19 @@ test('a burst rolls each tier independently and respects the active enemy limit'
   const { enemies, waves } = setup(() => rolls.shift() ?? .99);
   waves.announce(4);
   waves.updateTransition(2, 0);
-  enemies.update(1.9);
+  enemies.update(1.5);
   assert.equal(enemies.enemies.length, 1);
   enemies.update(.5);
   assert.deepEqual(enemies.enemies.map(({ tier }) => tier), [1, 2, 3]);
   while (enemies.enemies.length < config.maxActiveEnemies - 1) enemies.create();
-  enemies.update(1.4);
+  enemies.update(1.0);
   assert.equal(enemies.enemies.length, config.maxActiveEnemies);
-  enemies.update(1.9);
+  enemies.update(1.5);
   assert.equal(enemies.enemies.length, config.maxActiveEnemies);
 });
 test('pending arrivals are discarded when a wave reaches its kill limit', () => {
   const { enemies, waves } = setup(() => .99);
-  enemies.update(2.5);
+  enemies.update(1.8);
   for (let i = 0; i < waves.definition.requiredKills; i++) {
     const enemy = enemies.enemies[0] ?? enemies.create();
     enemy.takeDamage(enemy.hp);
@@ -172,7 +172,7 @@ test('restart clears score, wave, kills, bullets, enemies and input; scene rende
   scene.restart(); assert.equal(scene.waves.score,0); assert.equal(scene.waves.currentWave,1);
   assert.equal(scene.waves.kills,0); assert.equal(scene.enemies.enemies.length,0); assert.equal(scene.combat.bullets.length,0);
   assert.equal(scene.waves.banner, 'WAVE 01');
-  assert.equal(scene.enemies.spawn.remaining, 2.5);
+  assert.equal(scene.enemies.spawn.remaining, 1.8);
   assert.equal(scene.enemies.nextId, 1);
   const calls=[];
   scene.environment.renderBehindEntities=()=>calls.push('back');

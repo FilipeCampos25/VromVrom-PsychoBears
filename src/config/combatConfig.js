@@ -23,6 +23,7 @@ export const combatConfig = Object.freeze({
     offsetY: 76 / 165, // Y normalizado (0–1); centro do cano no sprite 165 px.
   }),
   shooting: Object.freeze({
+    rampageInterval: 0.08, // Cadência no multiplicador 5×.
     interval: 0.12, // Segundos entre projéteis enquanto Espaço estiver pressionado.
   }),
   animation: Object.freeze({

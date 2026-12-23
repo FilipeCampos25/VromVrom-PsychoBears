@@ -177,7 +177,7 @@ test("only new vulnerable contacts penalize Rampage, with score and kills untouc
 test("wave changes keep Rampage and the decay clock, while a new match resets both", () => {
   const { scene } = setup();
   scene.rampage.config = decayConfig;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < scene.waves.definition.requiredKills; i++) {
     const enemy = scene.enemies.create();
     enemy.takeDamage(enemy.maxHP);
     scene.waves.recordKill(enemy);

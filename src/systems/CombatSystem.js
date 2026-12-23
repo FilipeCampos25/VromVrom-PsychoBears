@@ -35,9 +35,11 @@ export class CombatSystem {
       this.clearVersion = input.clearVersion;
     }
     const held = input.isDown("shoot");
+    const { interval, rampageInterval } = this.config.shooting;
+    const cadence = this.rampage?.level.multiplier === 5 && rampageInterval > 0 ? rampageInterval : interval;
     if (input.wasPressed("shoot")) {
       // Do not consume this frame's delta: even a down/up between frames is visible.
-      this.elapsed = 0; this.untilNext = this.config.shooting.interval;
+      this.elapsed = 0; this.untilNext = cadence;
       this.spawn();
     } else {
       this.elapsed += deltaTime;
@@ -45,7 +47,7 @@ export class CombatSystem {
         this.untilNext -= deltaTime;
         while (this.untilNext <= 1e-10) {
           this.spawn(Math.max(0, -this.untilNext));
-          this.untilNext += this.config.shooting.interval;
+          this.untilNext += cadence;
         }
       }
     }

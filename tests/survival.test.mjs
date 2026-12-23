@@ -154,6 +154,8 @@ test("death locks the result exactly once and restart replaces all gameplay stat
   rampage.config = { ...rampageConfig, decayEnabled: true };
   const survivor = enemies.create();
   survivor.speed = 0;
+  // Isolate the scripted damage sequence from time-based random contacts.
+  enemies.spawn.remaining = 10;
   scene.takeDamage();
   scene.update(1.5);
   scene.takeDamage();
