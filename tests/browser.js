@@ -498,6 +498,23 @@ try {
   "Jogar no menu inicia uma partida limpa com o mesmo loop");
   game.stop();
   check(performance.getEntriesByType("resource").filter(r => r.initiatorType === "img").length === requestsBefore, "Enemy animation and waves issue no new image requests");
+  if (location.search.includes("capture") && innerWidth === 1280) {
+    const { drive } = await import("./drive.mjs");
+    const captured = new Set();
+    const sample = (run, frame) => {
+      const key = run.boss?.buttons.length ? "buttons" :
+        run.pickup ? "heart" : run.turbo.active ? "turbo" : run.waves.currentWave;
+      if (frame % 30 || captured.has(key) || run.waves.banner && !run.pickup) return;
+      if (key === "heart" && run.pickup.x > 1550) return;
+      if (typeof key === "number" && run.enemies.enemies.length === 0) return;
+      game.renderer.beginFrame();
+      run.render(game.renderer);
+      captured.add(key);
+    };
+    const run = drive(2, .15, 60, { assets: game.assets, sample });
+    check(run.won && captured.has("buttons") && captured.has("heart") && captured.has("turbo") &&
+      captured.has(1) && captured.has(10), "Simulação completa com amostras reais de todas as mecânicas");
+  }
   game.destroy(); game.destroy();
   check(!game.input.attached && game.scenes.current === null, "Destruição remove listeners e cena");
   const invalid = new Game(document.createElement("canvas"), { ...gameConfig, canvas: { width: 0, height: 1 } });

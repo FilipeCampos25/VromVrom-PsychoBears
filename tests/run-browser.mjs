@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
 const prefix = "/VromVrom-PsychoBears";
-const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+const mime = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".ttf": "font/ttf", ".css": "text/css", ".png": "image/png" };
 let breakRoad = false;
 const server = createServer(async (req, res) => {
   try {

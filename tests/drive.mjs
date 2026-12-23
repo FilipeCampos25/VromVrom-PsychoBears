@@ -2,7 +2,7 @@
 import { PlayScene } from "../src/scenes/PlayScene.js";
 import { environmentConfig } from "../src/config/environmentConfig.js";
 
-export function drive(seed, reaction = .15, fps = 60) {
+export function drive(seed, reaction = .15, fps = 60, { assets, sample } = {}) {
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   const held = new Set(["shoot", "moveLeft"]);
   const presses = new Set(["shoot"]);
@@ -11,12 +11,12 @@ export function drive(seed, reaction = .15, fps = 60) {
     wasPressed: action => presses.delete(action),
     clear() { held.clear(); presses.clear(); },
   };
-  const assets = { getImage: () => ({ naturalWidth: 353, naturalHeight: 165 }) };
+  assets ??= { getImage: () => ({ naturalWidth: 353, naturalHeight: 165 }) };
   const scene = new PlayScene(assets, environmentConfig, input);
   scene.enter();
   scene.enemies.random = scene.enemies.spawn.random = random;
   let next = 0, goal = 720, time = 0, hits = 0;
-  let most = 0;
+  let most = 0, frame = 0;
   for (; time < 600 && !scene.result; time += 1 / fps) {
     const { player, boss, pickup, enemies, turbo } = scene;
     const shotY = scene.combat.getSpawnPoint().y;
@@ -43,6 +43,7 @@ export function drive(seed, reaction = .15, fps = 60) {
     if (Math.abs(goal - shotY) > 18) held.add(goal < shotY ? "moveUp" : "moveDown");
     const lives = scene.lives;
     scene.update(1 / fps);
+    sample?.(scene, frame++);
     if (scene.lives < lives) hits++;
     most = Math.max(most, enemies.enemies.length);
   }
