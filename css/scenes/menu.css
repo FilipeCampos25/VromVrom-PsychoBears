@@ -1,2 +1,53 @@
-.main-menu { background: #160d14; }
-.main-menu .game-overlay-actions { margin-top: 1em; }
+.main-menu {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font: 700 clamp(10px, min(1.8vw, 3.2dvh), 34px)/1 Pixelify, monospace;
+}
+.game-stage .start, .game-stage .start:focus-visible {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  padding: 0;
+  background: #06050a;
+  box-shadow: none;
+  outline: none;
+  translate: none;
+}
+.start img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center 27%;
+  pointer-events: none;
+}
+/* Bracket the original prompt printed on the car. */
+.start::before, .start::after {
+  content: "";
+  position: absolute;
+  top: 85%;
+  left: 31%;
+  width: 2.6%;
+  aspect-ratio: 1;
+  background: linear-gradient(#fff894 20%, #ffcb00 20% 58%, #f94910 58%);
+  clip-path: polygon(0 0, 35% 0, 35% 16%, 65% 16%, 65% 33%, 100% 33%, 100% 67%, 65% 67%, 65% 84%, 35% 84%, 35% 100%, 0 100%);
+  animation: beckon .75s steps(3) infinite alternate;
+}
+.start::after { left: auto; right: 31%; scale: -1 1; animation-direction: alternate-reverse; }
+@keyframes beckon { to { translate: 45% 0; } }
+@media (prefers-reduced-motion: reduce) { .start::before, .start::after { animation: none; } }
+.title-tools {
+  position: absolute;
+  top: 4%;
+  right: 2.6%;
+  display: grid;
+  justify-items: end;
+  gap: .65em;
+  text-shadow: 0 .1em #130e16;
+}
+.record { color: #fda646; }
+.record b { color: var(--cream); }
+.title-tools button { font-size: .87em; }

@@ -26,8 +26,9 @@ body {
   display: block;
   max-width: 100%;
   max-height: calc(100dvh - 2 * var(--page-padding));
-  width: auto;
+  width: min(100vw, 177.77778dvh, 1920px);
   height: auto;
   background: var(--canvas-background);
   image-rendering: pixelated;
+  outline: none;
 }

@@ -7,7 +7,8 @@ import { AssetManager } from "./AssetManager.js";
 import { BootScene } from "../scenes/BootScene.js";
 import { PlayScene } from "../scenes/PlayScene.js";
 import { GameOverScene } from "../scenes/GameOverScene.js";
-import { MenuScene } from "../scenes/MenuScene.js";
+import { StorageManager } from "./StorageManager.js";
+import { MenuScene, titleAsset } from "../scenes/MenuScene.js";
 import { environmentConfig } from "../config/environmentConfig.js";
 import { playerConfig } from "../config/playerConfig.js";
 import { enemyConfig } from "../config/enemyConfig.js";
@@ -25,6 +26,7 @@ export class Game {
     this.initialization = null;
     this.renderer = new Renderer(canvas);
     this.input = new InputManager({ surface: canvas });
+    this.storage = new StorageManager();
     this.assets = new AssetManager();
     this.scenes = new SceneManager((scene) => {
       this.input.clear();
@@ -58,7 +60,7 @@ export class Game {
       document.addEventListener("visibilitychange", this.onVisibilityChange);
       const boot = new BootScene(this.assets, [
         ...this.environmentConfig.assets, ...playerConfig.assets, ...enemyConfig.assets,
-        rampageAssets.frame, ...rampageAssets.portraits,
+        rampageAssets.frame, ...rampageAssets.portraits, titleAsset,
       ]);
       this.boot = boot;
       this.scenes.register("boot", boot);
@@ -70,6 +72,7 @@ export class Game {
       canvas.tabIndex = -1;
       this.hud = new HUD(canvas, this.assets);
       const gameOver = new GameOverScene(this.hud.stage, {
+        storage: this.storage,
         onRestart: () => {
           play.restart();
           this.input.setEnabled(this.loop.running);
@@ -88,11 +91,11 @@ export class Game {
         },
       });
       this.scenes.register("play", play);
-      this.scenes.register("menu", new MenuScene(this.hud.stage, () => {
+      this.scenes.register("menu", new MenuScene(this.hud.stage, this.assets.getImage("title"), this.storage, () => {
         this.scenes.change("play");
         canvas.focus({ preventScroll: true });
       }));
-      this.scenes.change("play");
+      this.scenes.change("menu");
       this.initialized = true;
       this.render();
     } catch (error) {

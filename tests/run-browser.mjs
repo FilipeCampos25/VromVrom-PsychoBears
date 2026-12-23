@@ -93,14 +93,21 @@ try {
       await writeFile(join(root, ".tmp", "enemies.png"), Buffer.from(enemies, "base64"));
     }
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 34);
-    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 34 image requests.`);
+    assert.equal(imageRequests.length, 35);
+    console.log(`${width}x${height}: ${result.text.split('\n').at(-1)} No console/HTTP errors; 35 image requests.`);
   }
   for (const base of ["", prefix]) {
     failures = []; imageRequests = [];
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${origin}${base}/` });
-    await waitFor("document.querySelector('.rampage-hud:not([hidden])') && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 34");
+    await waitFor("document.activeElement.matches('.start')");
+    await evaluate("document.fonts.ready.then(()=>true)");
+    const title = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(root, ".tmp", "title.png"), Buffer.from(title.data, "base64"));
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : "" });
+    }
+    await waitFor("document.querySelector('.rampage-hud:not([hidden])') && performance.getEntriesByType('resource').filter(r=>r.initiatorType==='img').length === 35");
     await delay(500);
     const first = await evaluate("document.querySelector('canvas').toDataURL()");
     await delay(1000);
@@ -135,7 +142,7 @@ try {
     await writeFile(join(root, ".tmp", base ? "shooting-prefix.png" : "shooting.png"), Buffer.from(shooting.data, "base64"));
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space" });
     assert.equal(failures.length, 0, JSON.stringify(failures));
-    assert.equal(imageRequests.length, 34, "No image requests during animation or resize");
+    assert.equal(imageRequests.length, 35, "No image requests during animation or resize");
     console.log(`Bootstrap ${base || '/'}: animation, live resize, centering, logical size, relative paths and network passed.`);
   }
   breakRoad = true;

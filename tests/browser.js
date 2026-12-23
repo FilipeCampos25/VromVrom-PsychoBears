@@ -18,10 +18,15 @@ try {
   const first = game.initialize();
   check(first === game.initialize(), "Inicialização concorrente compartilha a mesma promessa");
   await first;
+  check(game.scenes.currentName === "menu" && document.activeElement.matches(".start"), "Menu abre com Jogar em foco");
+  document.querySelector(".help").click();
+  check(!document.querySelector(".instructions").hidden, "Instruções abrem antes de jogar");
+  document.querySelector(".instructions button").click();
+  document.querySelector(".start").click();
   check(game.scenes.currentName === "play" && game.boot.status === "ready", "Boot carrega antes de entrar em PlayScene");
   check(canvas.width === 1920 && canvas.height === 1080, "Resolução lógica 1920 x 1080");
   check(game.renderer.context.imageSmoothingEnabled === false, "Suavização configurável");
-  check(game.assets.count === 34, "34 imagens reais pré-carregadas, incluindo os cinco assets da Rampage");
+  check(game.assets.count === 35, "35 imagens reais pré-carregadas, incluindo os cinco assets da Rampage");
   const environment = game.scenes.current.environment;
   check(environment.layers[1].image === environment.layers[3].image, "Neve compartilha a mesma referência");
   const probe = document.createElement("canvas"); probe.width = 1920; probe.height = 1080;

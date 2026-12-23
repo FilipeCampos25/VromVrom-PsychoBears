@@ -9,5 +9,7 @@ export class BootScene {
   }
   exit() {}
   update(deltaTime) {}
-  render(renderer) {}
+  render(renderer) {
+    renderer.drawText("CARREGANDO...", 960, 510, { align: "center", font: "bold 52px Pixelify, monospace", color: "#ffda40" });
+  }
 }

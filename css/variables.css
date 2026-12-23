@@ -1,6 +1,16 @@
-/* Neutral, provisional presentation; no art direction is established. */
+@font-face {
+  font-family: Pixelify;
+  src: url("../assets/fonts/PixelifySans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
 :root {
-  --page-background: #e6e6e6;
-  --canvas-background: #fff;
-  --page-padding: 16px;
+  --page-background: #08060c;
+  --canvas-background: #160a09;
+  --page-padding: 0px;
+  --gold: #ffda40;
+  --cream: #fff2d8;
+  color: var(--cream);
+  font-family: Pixelify, monospace;
+  color-scheme: dark;
 }

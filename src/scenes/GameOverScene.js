@@ -1,6 +1,7 @@
 /** Displays the result over the frozen match. */
 export class GameOverScene {
-  constructor(stage, { onRestart, onMenu }) {
+  constructor(stage, { onRestart, onMenu, storage }) {
+    this.storage = storage;
     this.root = stage.ownerDocument.createElement("section");
     this.root.className = "game-overlay game-over";
     this.root.hidden = true;
@@ -8,9 +9,10 @@ export class GameOverScene {
     this.root.innerHTML = `
       <div class="game-overlay-panel">
         <h1 id="game-over-title">GAME OVER</h1>
+        <p class="record"></p>
         <dl class="game-over-stats">
           <div><dt>Pontuação final</dt><dd data-stat="score"></dd></div>
-          <div><dt>Wave alcançada</dt><dd data-stat="wave"></dd></div>
+          <div><dt>Onda alcançada</dt><dd data-stat="wave"></dd></div>
           <div><dt>Inimigos eliminados</dt><dd data-stat="totalKills"></dd></div>
           <div><dt>Maior Rampage</dt><dd data-stat="highestMultiplier"></dd></div>
         </dl>
@@ -28,6 +30,8 @@ export class GameOverScene {
   }
 
   show(result) {
+    const best = this.storage.record(result.score);
+    this.root.querySelector(".record").textContent = (best ? "NOVO RECORDE  " : "RECORDE  ") + this.storage.best;
     for (const stat of this.stats) {
       const key = stat.dataset.stat;
       stat.textContent = key === "highestMultiplier" ? `${result[key]}×` : result[key];
